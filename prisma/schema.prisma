@@ -146,6 +146,10 @@ model Product {
   compareAtPrice Decimal?       @db.Decimal(12, 2)
   sku            String         @unique
   stock          Int            @default(0)
+  defaultWidth   Int            @default(0)
+  defaultHeight  Int            @default(0)
+  areaIncrease   Decimal        @default(0) @db.Decimal(12, 2)
+  areaDecrease   Decimal        @default(0) @db.Decimal(12, 2)
   status         ProductStatus  @default(DRAFT)
   featured       Boolean        @default(false)
   categoryId     String

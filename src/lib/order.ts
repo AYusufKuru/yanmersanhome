@@ -10,6 +10,7 @@ import { prisma } from "@/lib/db";
 import { formatPrice } from "@/lib/format";
 import { offersForProducts } from "@/lib/offer";
 import { lira, quoteCart, type QuoteCoupon } from "@/lib/quote";
+import { unitLiraFromLabel, type AreaRates } from "@/lib/size-price";
 
 export type CheckoutDetails = {
   fullName: string;
@@ -38,6 +39,35 @@ function toKurus(value: { toString(): string } | number) {
 
 function money(kurus: number) {
   return (kurus / 100).toFixed(2);
+}
+
+function areaRates(product: {
+  defaultWidth: number;
+  defaultHeight: number;
+  areaIncrease: { toString(): string };
+  areaDecrease: { toString(): string };
+}): AreaRates {
+  return {
+    defaultWidth: product.defaultWidth,
+    defaultHeight: product.defaultHeight,
+    areaIncrease: Number(product.areaIncrease.toString()),
+    areaDecrease: Number(product.areaDecrease.toString()),
+  };
+}
+
+function sizedUnitKurus(
+  product: {
+    price: { toString(): string };
+    defaultWidth: number;
+    defaultHeight: number;
+    areaIncrease: { toString(): string };
+    areaDecrease: { toString(): string };
+  },
+  sizeLabel: string,
+) {
+  return toKurus(
+    unitLiraFromLabel(Number(product.price.toString()), sizeLabel, areaRates(product)),
+  );
 }
 
 function orderNumber() {
@@ -116,6 +146,10 @@ async function createOrder(
         name: true,
         sku: true,
         price: true,
+        defaultWidth: true,
+        defaultHeight: true,
+        areaIncrease: true,
+        areaDecrease: true,
         stock: true,
         status: true,
       },
@@ -180,7 +214,7 @@ async function createOrder(
       lines: cart.items.map((item) => {
         const product = byId.get(item.productId)!;
         return {
-          unitKurus: toKurus(product.price),
+          unitKurus: sizedUnitKurus(product, item.sizeLabel),
           quantity: item.quantity,
           stock: product.stock,
           active: true,
@@ -263,7 +297,7 @@ async function createOrder(
               productName: product.name,
               sizeLabel: item.sizeLabel,
               sku: product.sku,
-              unitPrice: money(toKurus(product.price)),
+              unitPrice: money(sizedUnitKurus(product, item.sizeLabel)),
               quantity: priced?.quantity ?? item.quantity,
               lineTotal: money(priced?.lineKurus ?? 0),
             };

@@ -9,6 +9,7 @@ import { cartCookieName, cartMaxAgeSeconds } from "@/lib/cart-cookie";
 import { emptyCart, type CartView, type CartViewLine } from "@/lib/cart-view";
 import { offerLabel, offersForProducts } from "@/lib/offer";
 import { lira, quoteCart, type QuoteCoupon } from "@/lib/quote";
+import { resolveSize, unitLiraFromLabel, type AreaRates } from "@/lib/size-price";
 
 const maxQuantity = 99;
 
@@ -20,6 +21,10 @@ type LoadedItem = {
     slug: string;
     name: string;
     price: { toString(): string };
+    defaultWidth: number;
+    defaultHeight: number;
+    areaIncrease: { toString(): string };
+    areaDecrease: { toString(): string };
     stock: number;
     status: "DRAFT" | "ACTIVE" | "ARCHIVED";
     images: { url: string; alt: string }[];
@@ -72,6 +77,10 @@ const cartInclude = {
           slug: true,
           name: true,
           price: true,
+          defaultWidth: true,
+          defaultHeight: true,
+          areaIncrease: true,
+          areaDecrease: true,
           stock: true,
           status: true,
           images: {
@@ -158,7 +167,7 @@ async function toView(cart: LoadedCart | null): Promise<CartView> {
   ]);
   const quoted = quoteCart({
     lines: cart.items.map((item) => ({
-      unitKurus: toKurus(item.product.price),
+      unitKurus: lineUnitKurus(item.product, item.sizeLabel),
       quantity: item.quantity,
       stock: item.product.stock,
       active: item.product.status === "ACTIVE",
@@ -188,7 +197,7 @@ async function toView(cart: LoadedCart | null): Promise<CartView> {
       name: item.product.name,
       image: image?.url ?? null,
       imageAlt: image?.alt || item.product.name,
-      unitPrice: lira(toKurus(item.product.price)),
+      unitPrice: lira(lineUnitKurus(item.product, item.sizeLabel)),
       sizeLabel: item.sizeLabel,
       quantity: priced?.quantity ?? 0,
       lineTotal: lira(priced?.lineKurus ?? 0),
@@ -272,27 +281,33 @@ function refreshCart() {
   revalidatePath("/", "layout");
 }
 
-function parseCustomSize(raw: string | null) {
-  const text = raw?.trim() ?? "";
-  if (!text) {
-    return null;
-  }
-  const match = /^(\d+)\s*x\s*(\d+)$/i.exec(text);
-  if (!match) {
-    return { error: "Ölçüyü en ve boy olarak girin." };
-  }
-  const width = Number(match[1]);
-  const height = Number(match[2]);
-  if (width < 1 || height < 1 || width > 400 || height > 400) {
-    return { error: "Ölçü 1 ile 400 cm arasında olmalı." };
-  }
-  return { label: `${width} x ${height}` };
+function areaRates(product: {
+  defaultWidth: number;
+  defaultHeight: number;
+  areaIncrease: { toString(): string };
+  areaDecrease: { toString(): string };
+}): AreaRates {
+  return {
+    defaultWidth: product.defaultWidth,
+    defaultHeight: product.defaultHeight,
+    areaIncrease: Number(product.areaIncrease.toString()),
+    areaDecrease: Number(product.areaDecrease.toString()),
+  };
+}
+
+function lineUnitKurus(
+  product: LoadedItem["product"],
+  sizeLabel: string,
+) {
+  return toKurus(
+    unitLiraFromLabel(Number(product.price.toString()), sizeLabel, areaRates(product)),
+  );
 }
 
 export async function addProduct(
   slug: string,
   quantity: number,
-  sizeId: string | null = null,
+  _sizeId: string | null = null,
   customSize: string | null = null,
 ) {
   const parsed = parseQuantity(quantity);
@@ -305,30 +320,21 @@ export async function addProduct(
     select: {
       id: true,
       stock: true,
-      sizes: {
-        orderBy: { sortOrder: "asc" },
-        select: { id: true, label: true },
-      },
+      defaultWidth: true,
+      defaultHeight: true,
+      areaIncrease: true,
+      areaDecrease: true,
     },
   });
   if (!product || product.stock < 1) {
     return { error: "Bu ürün şu an sepete eklenemiyor." };
   }
 
-  const custom = parseCustomSize(customSize);
-  if (custom && "error" in custom) {
-    return { error: custom.error };
+  const chosen = resolveSize(customSize, areaRates(product));
+  if ("error" in chosen) {
+    return { error: chosen.error };
   }
-
-  let chosen = product.sizes.length === 1 ? product.sizes[0] : null;
-  if (!custom && product.sizes.length > 1) {
-    chosen = product.sizes.find((size) => size.id === sizeId) ?? null;
-    if (!chosen) {
-      return { error: "Ölçü seçin." };
-    }
-  }
-  const sizeLabel = custom?.label ?? chosen?.label ?? "";
-  const chosenId = custom ? null : (chosen?.id ?? null);
+  const sizeLabel = chosen.label;
 
   const cart = await getOrCreateCart();
   const current = cart.items.find(
@@ -350,11 +356,11 @@ export async function addProduct(
     create: {
       cartId: cart.id,
       productId: product.id,
-      sizeId: chosenId,
+      sizeId: null,
       sizeLabel,
       quantity: next,
     },
-    update: { quantity: next, sizeId: chosenId },
+    update: { quantity: next, sizeId: null },
   });
   refreshCart();
   return {};

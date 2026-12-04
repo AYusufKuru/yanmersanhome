@@ -23,7 +23,10 @@ export type ProductFormValues = {
   summary: string;
   description: string;
   details: string;
-  sizes: string;
+  defaultWidth: string;
+  defaultHeight: string;
+  areaIncrease: string;
+  areaDecrease: string;
   price: string;
   compareAtPrice: string;
   sku: string;
@@ -327,18 +330,58 @@ export function ProductForm({
             Her satıra bir bilgi yazın. İki nokta üst üste etiketi değerden ayırır.
           </span>
         </label>
-        <label className="text-sm text-espresso">
-          Ölçü seçenekleri
-          <textarea
-            name="sizes"
-            defaultValue={values.sizes}
-            placeholder={"28 × 13 cm\n35 × 20 cm"}
-            className={areaClass}
-          />
-          <span className="mt-2 block text-sm text-muted">
-            Her satıra bir ölçü. Birden fazla satır varsa üründe seçenek olarak çıkar.
-          </span>
-        </label>
+        <div className="grid gap-4 sm:grid-cols-2">
+          <label className="text-sm text-espresso">
+            Varsayılan en (cm)
+            <input
+              name="defaultWidth"
+              type="number"
+              min={1}
+              max={400}
+              required
+              defaultValue={values.defaultWidth}
+              className={inputClass}
+            />
+          </label>
+          <label className="text-sm text-espresso">
+            Varsayılan boy (cm)
+            <input
+              name="defaultHeight"
+              type="number"
+              min={1}
+              max={400}
+              required
+              defaultValue={values.defaultHeight}
+              className={inputClass}
+            />
+          </label>
+          <label className="text-sm text-espresso">
+            Büyüme tutarı (TL / cm²)
+            <input
+              name="areaIncrease"
+              required
+              inputMode="decimal"
+              defaultValue={values.areaIncrease}
+              placeholder="0,00"
+              className={inputClass}
+            />
+          </label>
+          <label className="text-sm text-espresso">
+            Küçülme tutarı (TL / cm²)
+            <input
+              name="areaDecrease"
+              required
+              inputMode="decimal"
+              defaultValue={values.areaDecrease}
+              placeholder="0,00"
+              className={inputClass}
+            />
+          </label>
+        </div>
+        <p className="-mt-2 text-sm text-muted">
+          Satış fiyatı varsayılan ölçüye aittir. Müşteri büyütünce fazla cm²
+          büyüme tutarıyla eklenir, küçültünce eksik cm² düşüş tutarıyla iner.
+        </p>
       </div>
       <div className="flex flex-col gap-5 lg:border-l lg:border-line lg:pl-6">
         <div className="flex flex-col gap-4">

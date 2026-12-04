@@ -48,6 +48,24 @@ const optionalMoney = z
   })
   .transform((value) => (value === "" ? null : Number(value).toFixed(2)));
 
+const centimeters = z.coerce
+  .number()
+  .int()
+  .min(1, { error: "Ölçü 1 ile 400 cm arasında olmalı." })
+  .max(400, { error: "Ölçü 1 ile 400 cm arasında olmalı." });
+
+const areaRate = z
+  .string()
+  .trim()
+  .transform((value) => value.replace(/\s/g, "").replace(",", "."))
+  .refine((value) => /^\d+(\.\d{1,2})?$/.test(value), {
+    error: "cm² tutarı geçersiz.",
+  })
+  .transform((value) => Number(value).toFixed(2))
+  .refine((value) => Number(value) >= 0 && Number(value) <= 99_999_999.99, {
+    error: "cm² tutarı geçersiz.",
+  });
+
 export const productSchema = z
   .object({
     name: z
@@ -67,6 +85,10 @@ export const productSchema = z
     details: z.string().trim().max(4000),
     price: money,
     compareAtPrice: optionalMoney,
+    defaultWidth: centimeters,
+    defaultHeight: centimeters,
+    areaIncrease: areaRate,
+    areaDecrease: areaRate,
     sku: z
       .string()
       .trim()

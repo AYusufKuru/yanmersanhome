@@ -25,7 +25,6 @@ export default async function EditProductPage({
       where: { id },
       include: {
         images: { orderBy: { sortOrder: "asc" } },
-        sizes: { orderBy: { sortOrder: "asc" } },
       },
     }),
     prisma.category.findMany({
@@ -61,7 +60,10 @@ export default async function EditProductPage({
           summary: product.summary,
           description: product.description,
           details: product.details,
-          sizes: product.sizes.map((size) => size.label).join("\n"),
+          defaultWidth: String(product.defaultWidth || ""),
+          defaultHeight: String(product.defaultHeight || ""),
+          areaIncrease: moneyInput(product.areaIncrease),
+          areaDecrease: moneyInput(product.areaDecrease),
           price: moneyInput(product.price),
           compareAtPrice: product.compareAtPrice
             ? moneyInput(product.compareAtPrice)

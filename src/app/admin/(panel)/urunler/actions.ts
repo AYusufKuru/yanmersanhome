@@ -17,30 +17,6 @@ export type FormState = { error?: string };
 
 const imageLimit = 8;
 
-function readSizes(
-  value: FormDataEntryValue | null,
-): { error: string } | { labels: string[] } {
-  const labels = String(value ?? "")
-    .split("\n")
-    .map((line) => line.trim())
-    .filter(Boolean);
-  if (labels.length > 12) {
-    return { error: "En fazla 12 ölçü eklenebilir." };
-  }
-  if (labels.some((label) => label.length > 40)) {
-    return { error: "Ölçü en fazla 40 karakter olabilir." };
-  }
-  const seen = new Set<string>();
-  for (const label of labels) {
-    const key = label.toLocaleLowerCase("tr-TR");
-    if (seen.has(key)) {
-      return { error: "Aynı ölçü iki kez yazılamaz." };
-    }
-    seen.add(key);
-  }
-  return { labels };
-}
-
 function readProduct(formData: FormData) {
   const parsed = productSchema.safeParse({
     name: formData.get("name"),
@@ -50,6 +26,10 @@ function readProduct(formData: FormData) {
     details: formData.get("details"),
     price: formData.get("price"),
     compareAtPrice: formData.get("compareAtPrice"),
+    defaultWidth: formData.get("defaultWidth"),
+    defaultHeight: formData.get("defaultHeight"),
+    areaIncrease: formData.get("areaIncrease"),
+    areaDecrease: formData.get("areaDecrease"),
     sku: formData.get("sku"),
     stock: formData.get("stock"),
     status: formData.get("status"),
@@ -71,12 +51,7 @@ function readProduct(formData: FormData) {
   if (parsed.data.imagePath && !isLocalImagePath(parsed.data.imagePath)) {
     return { error: "Görsel yolu /catalog veya /uploads ile başlamalı." };
   }
-  const sizes = readSizes(formData.get("sizes"));
-  if ("error" in sizes) {
-    return { error: sizes.error };
-  }
-
-  return { data: { ...parsed.data, slug, sizes: sizes.labels } };
+  return { data: { ...parsed.data, slug } };
 }
 
 async function newImages(
@@ -171,6 +146,10 @@ export async function createProduct(
         compareAtPrice: parsed.data.compareAtPrice,
         sku: parsed.data.sku,
         stock: parsed.data.stock,
+        defaultWidth: parsed.data.defaultWidth,
+        defaultHeight: parsed.data.defaultHeight,
+        areaIncrease: parsed.data.areaIncrease,
+        areaDecrease: parsed.data.areaDecrease,
         status: parsed.data.status,
         featured: parsed.data.featured,
         categoryId: parsed.data.categoryId,
@@ -180,12 +159,6 @@ export async function createProduct(
           create: uploaded.images.map((image, index) => ({
             ...image,
             sortOrder: index,
-          })),
-        },
-        sizes: {
-          create: parsed.data.sizes.map((label, sortOrder) => ({
-            label,
-            sortOrder,
           })),
         },
       },
@@ -256,6 +229,10 @@ export async function updateProduct(
         compareAtPrice: parsed.data.compareAtPrice,
         sku: parsed.data.sku,
         stock: parsed.data.stock,
+        defaultWidth: parsed.data.defaultWidth,
+        defaultHeight: parsed.data.defaultHeight,
+        areaIncrease: parsed.data.areaIncrease,
+        areaDecrease: parsed.data.areaDecrease,
         status: parsed.data.status,
         featured: parsed.data.featured,
         categoryId: parsed.data.categoryId,
@@ -268,13 +245,7 @@ export async function updateProduct(
             sortOrder: kept.length + index,
           })),
         },
-        sizes: {
-          deleteMany: {},
-          create: parsed.data.sizes.map((label, sortOrder) => ({
-            label,
-            sortOrder,
-          })),
-        },
+        sizes: { deleteMany: {} },
       },
     });
     await removeStoredImages(

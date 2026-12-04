@@ -329,7 +329,13 @@ export async function getStoreCategory(slug: string) {
 export async function getActiveProduct(slug: string) {
   const row = await prisma.product.findFirst({
     where: { slug, status: "ACTIVE" },
-    select: productSelect,
+    select: {
+      ...productSelect,
+      defaultWidth: true,
+      defaultHeight: true,
+      areaIncrease: true,
+      areaDecrease: true,
+    },
   });
   if (!row) {
     return null;
@@ -352,16 +358,15 @@ export async function getActiveProduct(slug: string) {
     return null;
   }
 
-  const sizes = await prisma.productSize.findMany({
-    where: { productId: row.id },
-    orderBy: { sortOrder: "asc" },
-    select: { id: true, label: true },
-  });
-
   return {
     product,
     related: listed.slice(1),
-    sizes,
+    sizing: {
+      defaultWidth: row.defaultWidth,
+      defaultHeight: row.defaultHeight,
+      areaIncrease: Number(row.areaIncrease.toString()),
+      areaDecrease: Number(row.areaDecrease.toString()),
+    },
   };
 }
 

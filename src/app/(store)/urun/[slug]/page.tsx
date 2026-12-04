@@ -1,6 +1,5 @@
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
-import { AddToCart } from "@/components/storefront/add-to-cart";
 import { ProductGallery } from "@/components/storefront/product-gallery";
 import { ProductNotes } from "@/components/storefront/product-notes";
 import { ProductSurface } from "@/components/storefront/product-surface";
@@ -20,7 +19,6 @@ import { categoryLabel, getActiveProduct } from "@/lib/catalog";
 import { getProductConversation, ratingCounts } from "@/lib/feedback";
 import { offerLabel, offersForProducts, recentBuyers } from "@/lib/offer";
 import { wishlistHas } from "@/lib/wishlist";
-import { formatLira } from "@/lib/format";
 import { absoluteUrl } from "@/lib/site";
 
 type ProductPageProps = {
@@ -66,7 +64,7 @@ export default async function ProductPage({ params }: ProductPageProps) {
     notFound();
   }
 
-  const { product, related, sizes } = page;
+  const { product, related, sizing } = page;
   const [conversation, offers, buyers, saved, counts] = await Promise.all([
     getProductConversation(product.id, customer?.id ?? null),
     offersForProducts([product.id]),
@@ -108,10 +106,6 @@ export default async function ProductPage({ params }: ProductPageProps) {
     .split(/\n|•/)
     .map((line) => line.trim())
     .filter(Boolean);
-  const discount =
-    compare !== null
-      ? Math.round((1 - product.price / compare) * 100)
-      : 0;
   const score =
     product.ratingAverage !== null && product.reviewCount > 0
       ? product.ratingAverage.toLocaleString("tr-TR", {
@@ -244,39 +238,18 @@ export default async function ProductPage({ params }: ProductPageProps) {
               </a>
             )}
           </p>
-          <p className="mt-3 flex flex-wrap items-end gap-2.5">
-            {product.stock > 0 ? (
-              <span className="text-2xl leading-none font-bold tracking-tight text-[#3f2e27] lg:text-[2rem]">
-                {formatLira(product.price)}
-              </span>
-            ) : (
-              <span className="text-2xl leading-none font-bold text-[#3f2e27]/40 lg:text-[2rem]">
-                Stokta yok
-              </span>
-            )}
-            {compare && product.stock > 0 ? (
-              <span className="pb-0.5 text-sm text-[#b3a69c] line-through lg:text-base">
-                {formatLira(compare)}
-              </span>
-            ) : null}
-            {discount > 0 && product.stock > 0 ? (
-              <span className="mb-0.5 rounded-full bg-[#3a2a22] px-2 py-1 text-xs font-semibold tracking-wide text-white lg:py-1 lg:text-[11px]">
-                %{discount} İNDİRİM
-              </span>
-            ) : null}
-          </p>
-          {offer ? (
-            <p className="mt-3 inline-flex rounded-full bg-cream px-3 py-1.5 text-sm text-espresso">
-              {offerLabel(offer)}
-            </p>
-          ) : null}
-          <SizePicker sizes={sizes} formId={`satin-al-${product.slug}`} />
-          <AddToCart
+          <SizePicker
+            formId={`satin-al-${product.slug}`}
             slug={product.slug}
             stock={product.stock}
-            price={product.price}
             saved={saved}
-            formId={`satin-al-${product.slug}`}
+            price={product.price}
+            compare={compare}
+            offerLabel={offer ? offerLabel(offer) : null}
+            defaultWidth={sizing.defaultWidth}
+            defaultHeight={sizing.defaultHeight}
+            areaIncrease={sizing.areaIncrease}
+            areaDecrease={sizing.areaDecrease}
           />
         </div>
         <div className="lg:col-span-1">
