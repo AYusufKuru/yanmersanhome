@@ -50,7 +50,7 @@ function ProductBar({
   const [menuOpen, setMenuOpen] = useState(false);
   const [searchOpen, setSearchOpen] = useState(false);
   const iconButton =
-    "grid h-10 w-10 shrink-0 place-items-center rounded-full text-espresso";
+    "grid h-10 w-10 shrink-0 place-items-center rounded-full text-[#3f2e27]";
 
   useEffect(() => {
     if (!searchOpen) {
@@ -72,8 +72,8 @@ function ProductBar({
   }, [pathname]);
 
   return (
-    <header className="border-b border-[#efe6da] bg-white">
-      <div className="flex flex-wrap items-center justify-center gap-x-4 gap-y-1 border-b border-[#efe6da] px-3 py-2 text-[11px] text-[#5c4636] sm:text-xs">
+    <header className="border-b border-[#eadfd3] bg-white">
+      <div className="flex flex-wrap items-center justify-center gap-x-4 gap-y-1 border-b border-[#eadfd3] px-3 py-1.5 text-[10px] tracking-wide text-[#8a7b70] sm:text-[11px]">
         <span className="inline-flex items-center gap-1.5">
           <ShippingIcon className="h-3.5 w-3.5" />
           {shippingLine(freeShippingLimit)}
@@ -96,14 +96,14 @@ function ProductBar({
         </button>
         <Link
           href="/"
-          className="font-display absolute left-1/2 -translate-x-1/2 text-lg tracking-tight text-espresso sm:text-[1.35rem]"
+          className="font-display absolute left-1/2 -translate-x-1/2 text-base font-medium tracking-tight text-[#3f2e27] sm:text-xl"
         >
           Yanmersan
           <span className="relative inline-block">
             <svg
               viewBox="0 0 24 10"
               aria-hidden="true"
-              className="absolute -top-2.5 left-1/2 h-2.5 w-4 -translate-x-1/2"
+              className="absolute -top-2 left-1/2 h-2 w-3.5 -translate-x-1/2 text-[#3f2e27]"
             >
               <path
                 d="M2 9 12 1.5 22 9"
@@ -185,9 +185,7 @@ function ProductBar({
           >
             <CartIcon className="h-5 w-5" />
             {cart.count > 0 ? (
-              <span className="absolute top-1 right-1 grid h-4 min-w-4 place-items-center rounded-full bg-[#c23b3b] px-1 text-[10px] leading-none text-white">
-                {cart.count > 9 ? "9+" : cart.count}
-              </span>
+              <span className="absolute top-1.5 right-1.5 h-2 w-2 rounded-full bg-[#d64545]" />
             ) : null}
           </button>
         </div>

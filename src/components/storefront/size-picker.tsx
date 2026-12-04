@@ -12,9 +12,9 @@ export function SizePicker({
   const [selected, setSelected] = useState(sizes[0]?.id ?? "");
 
   return (
-    <div className="mt-4 rounded-2xl border border-line bg-white px-4 py-3">
-      <p className="text-sm font-medium text-espresso">Özel Ölçü Seçeneği</p>
-      <p className="mt-0.5 text-xs text-muted">
+    <div className="mt-4 rounded-2xl border border-[#eadfd3] bg-white px-4 py-3">
+      <p className="text-sm font-semibold text-[#3f2e27]">Özel Ölçü Seçeneği</p>
+      <p className="mt-0.5 text-xs text-[#8a7b70]">
         İstediğiniz ölçüde üretim yapılır.
       </p>
       {sizes.length > 0 ? (
@@ -29,10 +29,10 @@ export function SizePicker({
                   type="button"
                   aria-pressed={on}
                   onClick={() => setSelected(size.id)}
-                  className={`inline-flex h-9 items-center rounded-full px-3 text-sm ${
+                  className={`inline-flex h-8 items-center rounded-full px-3 text-xs ${
                     on
-                      ? "bg-espresso text-background"
-                      : "border border-line bg-white text-espresso"
+                      ? "bg-[#5c4336] text-white"
+                      : "border border-[#eadfd3] bg-white text-[#3f2e27]"
                   }`}
                 >
                   {size.label}

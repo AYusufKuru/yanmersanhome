@@ -49,7 +49,7 @@ export function WishlistButton({
         aria-label={on ? "İstek listesinden çıkar" : "İstek listesine ekle"}
         className={
           variant === "text"
-            ? "inline-flex items-center gap-1.5 text-sm text-espresso disabled:opacity-60"
+            ? "inline-flex items-center gap-1.5 text-xs text-[#8a7b70] disabled:opacity-60"
             : variant === "overlay"
               ? `grid h-9 w-9 place-items-center rounded-full bg-white/90 shadow-sm disabled:opacity-60 ${
                   on ? "text-coffee" : "text-espresso"

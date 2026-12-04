@@ -82,11 +82,22 @@ body {
 }
 
 .store-surface.product-page {
-  background-color: #f7f4ef;
+  --pdp-ink: #3f2e27;
+  --pdp-muted: #8a7b70;
+  --pdp-gold: #c6a15a;
+  --pdp-star: #f0b429;
+  --pdp-button: #5c4336;
+  --pdp-flame: #e07b2d;
+  --pdp-check: #2f9d4a;
+  --pdp-card: #f4efe8;
+  --pdp-line: #eadfd3;
+  --pdp-badge: #3a2a22;
+  background-color: #f7f5f2;
+  color: var(--pdp-ink);
 }
 
 .store-surface.product-page::before {
-  background: #f7f4ef;
+  background: #f7f5f2;
   background-image: none;
 }
 

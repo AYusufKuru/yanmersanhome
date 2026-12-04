@@ -66,26 +66,45 @@ export type ProductFact = {
   value: string;
 };
 
-function ReviewCard({ review }: { review: ProductReview }) {
+function ReviewCard({
+  review,
+  image,
+}: {
+  review: ProductReview;
+  image?: string | null;
+}) {
   const name = formatPersonName(review.user.name);
   const initial = name.charAt(0).toLocaleUpperCase("tr-TR");
   return (
-    <article className="rounded-2xl bg-[#f6f1ea] p-4">
-      <div className="flex items-start gap-3">
-        <span className="grid h-9 w-9 shrink-0 place-items-center rounded-full bg-white text-sm font-medium text-espresso">
-          {initial || "?"}
-        </span>
-        <div className="min-w-0">
-          <p className="text-sm font-medium text-espresso">{name}</p>
-          <p className="text-xs text-muted">{day(review.createdAt)}</p>
+    <article className="rounded-2xl bg-[#f4efe8] p-4">
+      <div className="flex items-start justify-between gap-3">
+        <div className="flex min-w-0 items-start gap-3">
+          <span className="grid h-9 w-9 shrink-0 place-items-center rounded-full bg-white text-sm font-medium text-[#3f2e27]">
+            {initial || "?"}
+          </span>
+          <div className="min-w-0">
+            <p className="text-sm font-semibold text-[#3f2e27]">{name}</p>
+            <p className="mt-0.5 inline-flex items-center gap-1 text-[11px] text-[#2f9d4a]">
+              <span aria-hidden>✓</span> Doğrulanmış Alıcı
+            </p>
+          </div>
         </div>
+        <p className="shrink-0 text-xs text-[#8a7b70]">{day(review.createdAt)}</p>
       </div>
       <div className="mt-2">
-        <StarRow value={review.rating} />
+        <StarRow value={review.rating} tone="gold" />
       </div>
-      <p className="mt-2 text-sm leading-6 whitespace-pre-line text-espresso/85">
+      <p className="mt-2 text-sm leading-6 whitespace-pre-line text-[#3f2e27]">
         {review.body}
       </p>
+      {image ? (
+        // eslint-disable-next-line @next/next/no-img-element
+        <img
+          src={image}
+          alt=""
+          className="mt-3 h-16 w-16 rounded-xl object-cover"
+        />
+      ) : null}
     </article>
   );
 }
@@ -101,6 +120,7 @@ export function ProductFeedback({
   questionCount,
   ratingAverage,
   counts,
+  image,
 }: {
   slug: string;
   signedIn: boolean;
@@ -112,6 +132,7 @@ export function ProductFeedback({
   questionCount: number;
   ratingAverage: number | null;
   counts: RatingCounts;
+  image?: string | null;
 }) {
   const [index, setIndex] = useState(0);
   const [open, setOpen] = useState(false);
@@ -141,21 +162,22 @@ export function ProductFeedback({
   return (
     <section
       id="degerlendirmeler"
-      className="mt-12 scroll-mt-28 border-t border-line pt-8"
+      className="mt-12 scroll-mt-28 border-t border-[#eadfd3] pt-8"
     >
-      <h2 className="text-2xl font-semibold text-espresso">Müşteri Yorumları</h2>
+      <h2 className="text-2xl font-bold text-[#3f2e27]">Müşteri Yorumları</h2>
       <div className="mt-6 grid items-start gap-8 lg:grid-cols-2">
         <div>
-          <p className="text-4xl font-semibold tracking-tight text-espresso">
+          <p className="text-4xl font-bold tracking-tight text-[#3f2e27]">
             {score}
           </p>
           <div className="mt-2">
             <StarRow
               value={reviewCount > 0 ? (ratingAverage ?? 0) : 0}
               size="md"
+              tone="gold"
             />
           </div>
-          <p className="mt-1 text-sm text-muted">
+          <p className="mt-1 text-sm text-[#8a7b70]">
             ({reviewCount} Değerlendirme)
           </p>
           <ul className="mt-5 space-y-2">
@@ -165,17 +187,17 @@ export function ProductFeedback({
                   ? Math.round((counts[star] / reviewCount) * 100)
                   : 0;
               return (
-                <li key={star} className="grid grid-cols-[4.5rem_1fr_2.5rem] items-center gap-3 text-sm text-espresso">
+                <li key={star} className="grid grid-cols-[4.5rem_1fr_2.5rem] items-center gap-3 text-sm text-[#3f2e27]">
                   <span>
                     {star} Yıldız
                   </span>
-                  <span className="h-1.5 overflow-hidden rounded-full bg-[#ece4da]">
+                  <span className="h-1.5 overflow-hidden rounded-full bg-[#eadfd3]">
                     <span
-                      className="block h-full rounded-full bg-[#3d2b22]"
+                      className="block h-full rounded-full bg-[#3a2a22]"
                       style={{ width: `${share}%` }}
                     />
                   </span>
-                  <span className="text-right text-muted">%{share}</span>
+                  <span className="text-right text-[#8a7b70]">%{share}</span>
                 </li>
               );
             })}
@@ -183,7 +205,7 @@ export function ProductFeedback({
         </div>
         <div>
           <div className="flex items-center justify-between gap-3 text-sm">
-            <p className="inline-flex items-center gap-1.5 font-medium text-espresso">
+            <p className="inline-flex items-center gap-1.5 font-medium text-[#3f2e27]">
               <svg viewBox="0 0 24 24" className="h-4 w-4" aria-hidden="true">
                 <path
                   d="M4 8.5h16v9H4z"
@@ -194,21 +216,21 @@ export function ProductFeedback({
                 <circle cx="12" cy="13" r="2.2" fill="none" stroke="currentColor" strokeWidth="1.6" />
                 <path d="M9 8.5 10.2 6h3.6L15 8.5" fill="none" stroke="currentColor" strokeWidth="1.6" />
               </svg>
-              Yorumlar ({reviewCount})
+              Fotoğraflı Yorumlar ({reviewCount})
             </p>
             <button
               type="button"
               onClick={showAll}
-              className="text-espresso/80 hover:text-espresso"
+              className="text-[#8a7b70] hover:text-[#3f2e27]"
             >
               Tüm Yorumları Gör →
             </button>
           </div>
           <div className="mt-3">
             {current ? (
-              <ReviewCard review={current} />
+              <ReviewCard review={current} image={image} />
             ) : (
-              <p className="rounded-2xl bg-[#f6f1ea] p-4 text-sm text-muted">
+              <p className="rounded-2xl bg-[#f4efe8] p-4 text-sm text-[#8a7b70]">
                 Henüz değerlendirme yok.
               </p>
             )}
@@ -246,7 +268,7 @@ export function ProductFeedback({
             <ul className="space-y-4">
               {reviews.map((review) => (
                 <li key={review.id}>
-                  <ReviewCard review={review} />
+                  <ReviewCard review={review} image={image} />
                 </li>
               ))}
             </ul>

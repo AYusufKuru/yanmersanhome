@@ -123,7 +123,7 @@ export default async function ProductPage({ params }: ProductPageProps) {
   const description = product.summary || product.description || product.name;
 
   return (
-    <article className="mx-auto max-w-6xl px-4 py-6 sm:px-6 sm:py-8">
+    <article className="mx-auto max-w-5xl px-4 py-6 text-[#3f2e27] sm:px-6 sm:py-8">
       <ProductSurface />
       <JsonLd
         data={{
@@ -188,7 +188,7 @@ export default async function ProductPage({ params }: ProductPageProps) {
         name={product.name}
         value={product.price}
       />
-      <div className="grid items-start gap-8 lg:grid-cols-2 lg:gap-10">
+      <div className="grid items-start gap-8 lg:grid-cols-[1.15fr_0.9fr] lg:gap-10">
         <ProductGallery
           images={product.images}
           name={product.name}
@@ -198,29 +198,27 @@ export default async function ProductPage({ params }: ProductPageProps) {
         />
         <div>
           {product.featured ? (
-            <p className="inline-flex items-center gap-1 rounded-full bg-[#c4a574] px-2.5 py-1 text-[11px] font-medium text-white">
+            <p className="inline-flex items-center gap-1 rounded-full bg-[#c6a15a] px-2.5 py-1 text-[11px] font-medium text-white">
               <span aria-hidden>★</span> En Çok Satan
             </p>
           ) : null}
           <div className="mt-2 flex items-start justify-between gap-3">
-            <h1 className="text-2xl font-semibold leading-tight text-espresso sm:text-[1.7rem]">
+            <h1 className="text-[1.65rem] leading-tight font-bold tracking-tight text-[#3f2e27]">
               {product.name}
             </h1>
-            {buyers > 0 ? (
-              <p className="shrink-0 pt-1 text-xs text-espresso/80">
-                <span aria-hidden>🔥 </span>
-                Son 24 saatte {buyers} kişi aldı
-              </p>
-            ) : null}
+            <p className="shrink-0 pt-1 text-xs font-medium text-[#e07b2d]">
+              <span aria-hidden>🔥 </span>
+              Son 24 saatte {buyers} kişi aldı
+            </p>
           </div>
           {highlights.length > 0 ? (
             <ul className="mt-2 space-y-1">
               {highlights.map((line) => (
                 <li
                   key={line}
-                  className="flex items-start gap-1.5 text-sm text-espresso"
+                  className="flex items-start gap-1.5 text-sm text-[#3f2e27]"
                 >
-                  <span className="text-success" aria-hidden>
+                  <span className="text-[#2f9d4a]" aria-hidden>
                     ✓
                   </span>
                   {line}
@@ -228,38 +226,39 @@ export default async function ProductPage({ params }: ProductPageProps) {
               ))}
             </ul>
           ) : null}
-          <p className="mt-2 flex flex-wrap items-center gap-2 text-sm text-espresso">
+          <p className="mt-2 flex flex-wrap items-center gap-2 text-sm text-[#3f2e27]">
             <StarRow
               value={score ? (product.ratingAverage ?? 0) : 0}
               size="md"
+              tone="gold"
             />
             {score ? (
-              <a href="#degerlendirmeler" className="hover:text-coffee">
+              <a href="#degerlendirmeler" className="text-[#8a7b70] hover:text-[#3f2e27]">
                 {score} ({product.reviewCount} Değerlendirme)
               </a>
             ) : (
-              <a href="#degerlendirmeler" className="text-muted hover:text-espresso">
+              <a href="#degerlendirmeler" className="text-[#8a7b70] hover:text-[#3f2e27]">
                 Henüz değerlendirme yok
               </a>
             )}
           </p>
-          <p className="mt-3 flex flex-wrap items-center gap-2">
+          <p className="mt-3 flex flex-wrap items-end gap-2.5">
             {product.stock > 0 ? (
-              <span className="text-3xl font-bold tracking-tight text-espresso">
+              <span className="text-[2rem] leading-none font-bold tracking-tight text-[#3f2e27]">
                 {formatLira(product.price)}
               </span>
             ) : (
-              <span className="text-3xl font-bold text-espresso/40">
+              <span className="text-[2rem] leading-none font-bold text-[#3f2e27]/40">
                 Stokta yok
               </span>
             )}
             {compare && product.stock > 0 ? (
-              <span className="text-lg text-espresso/40 line-through">
+              <span className="pb-0.5 text-base text-[#b3a69c] line-through">
                 {formatLira(compare)}
               </span>
             ) : null}
             {discount > 0 && product.stock > 0 ? (
-              <span className="rounded-full bg-[#3d2b22] px-2 py-1 text-[11px] font-semibold text-white">
+              <span className="mb-0.5 rounded-full bg-[#3a2a22] px-2 py-1 text-[11px] font-semibold tracking-wide text-white">
                 %{discount} İNDİRİM
               </span>
             ) : null}
@@ -277,9 +276,9 @@ export default async function ProductPage({ params }: ProductPageProps) {
             saved={saved}
             formId={`satin-al-${product.slug}`}
           />
-          <ul className="mt-5 grid grid-cols-3 gap-3 text-center text-[11px] leading-tight text-espresso">
+          <ul className="mt-5 grid grid-cols-3 gap-2 text-center text-[11px] leading-snug text-[#3f2e27]">
             <li className="flex flex-col items-center gap-1.5">
-              <svg viewBox="0 0 24 24" className="h-6 w-6" aria-hidden="true">
+              <svg viewBox="0 0 24 24" className="h-8 w-8 rounded-lg border border-[#eadfd3] p-1.5" aria-hidden="true">
                 <path
                   d="M4 8.2 12 4.5l8 3.7v8.2l-8 3.6-8-3.6z"
                   fill="none"
@@ -297,7 +296,7 @@ export default async function ProductPage({ params }: ProductPageProps) {
               Kırılmaya Karşı Garantili Paketleme
             </li>
             <li className="flex flex-col items-center gap-1.5">
-              <svg viewBox="0 0 24 24" className="h-6 w-6" aria-hidden="true">
+              <svg viewBox="0 0 24 24" className="h-8 w-8 rounded-lg border border-[#eadfd3] p-1.5" aria-hidden="true">
                 <rect
                   x="6"
                   y="10"
@@ -324,7 +323,7 @@ export default async function ProductPage({ params }: ProductPageProps) {
               />
             </li>
             <li className="flex flex-col items-center gap-1.5">
-              <svg viewBox="0 0 24 24" className="h-6 w-6" aria-hidden="true">
+              <svg viewBox="0 0 24 24" className="h-8 w-8 rounded-lg border border-[#eadfd3] p-1.5" aria-hidden="true">
                 <path
                   d="M12 4.5a7.5 7.5 0 1 1-4.6 13.4"
                   fill="none"
@@ -362,6 +361,7 @@ export default async function ProductPage({ params }: ProductPageProps) {
         questionCount={product.questionCount}
         ratingAverage={product.ratingAverage}
         counts={counts}
+        image={product.image}
       />
       {related.length > 0 ? (
         <section className="mt-14 border-t border-line pt-10">

@@ -16,20 +16,24 @@ function StarIcon({ className }: { className?: string }) {
 export function StarMark({
   fill,
   size = "sm",
+  tone = "warm",
 }: {
   fill: number;
   size?: "sm" | "md";
+  tone?: "warm" | "gold";
 }) {
-  const box = size === "md" ? "h-5 w-5" : "h-3.5 w-3.5";
+  const box = size === "md" ? "h-4 w-4" : "h-3.5 w-3.5";
   const amount = Math.min(1, Math.max(0, fill));
+  const filled = tone === "gold" ? "text-[#f0b429]" : "text-warning";
+  const empty = tone === "gold" ? "text-[#eadfd3]" : "text-espresso/15";
   return (
     <span className={`relative inline-block ${box}`} aria-hidden="true">
-      <StarIcon className={`${box} text-espresso/15`} />
+      <StarIcon className={`${box} ${empty}`} />
       <span
         className="absolute inset-y-0 left-0 overflow-hidden"
         style={{ width: `${amount * 100}%` }}
       >
-        <StarIcon className={`${box} text-warning`} />
+        <StarIcon className={`${box} ${filled}`} />
       </span>
     </span>
   );
@@ -38,14 +42,16 @@ export function StarMark({
 export function StarRow({
   value,
   size = "sm",
+  tone = "warm",
 }: {
   value: number;
   size?: "sm" | "md";
+  tone?: "warm" | "gold";
 }) {
   return (
     <span className="inline-flex items-center gap-0.5" aria-hidden="true">
       {Array.from({ length: 5 }, (_, index) => (
-        <StarMark key={index} fill={value - index} size={size} />
+        <StarMark key={index} fill={value - index} size={size} tone={tone} />
       ))}
     </span>
   );

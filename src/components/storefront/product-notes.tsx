@@ -27,8 +27,8 @@ function Note({
   children: ReactNode;
 }) {
   return (
-    <details className="group border-b border-line">
-      <summary className="flex cursor-pointer list-none items-center gap-3 py-4 text-sm font-medium text-espresso">
+    <details className="group border-b border-[#eadfd3]">
+      <summary className="flex cursor-pointer list-none items-center gap-3 py-3.5 text-sm font-medium text-[#3f2e27]">
         <span className="text-espresso/80">{icon}</span>
         <span className="flex-1">{title}</span>
         <span className="text-muted transition-transform group-open:rotate-180">
@@ -66,7 +66,7 @@ export function ProductNotes({
   description: string;
 }) {
   return (
-    <div className="mt-5 border-t border-line">
+    <div className="mt-5 border-t border-[#eadfd3]">
       <Note
         title="Ürün Ölçüleri"
         icon={

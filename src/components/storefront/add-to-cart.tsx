@@ -47,7 +47,7 @@ export function AddToCart({
         <input type="hidden" name="slug" value={slug} />
         <input type="hidden" name="quantity" value={quantity} />
         <div className="flex items-center gap-2">
-          <div className="inline-flex h-12 shrink-0 items-center rounded-full border border-line bg-white">
+          <div className="inline-flex h-12 shrink-0 items-center rounded-full border border-[#eadfd3] bg-white">
             <button
               type="button"
               aria-label="Adedi azalt"
@@ -77,7 +77,7 @@ export function AddToCart({
             name="intent"
             value="cart"
             disabled={disabled}
-            className="inline-flex h-12 flex-1 items-center justify-center rounded-full bg-[#3d2b22] px-4 text-xs font-semibold tracking-[0.14em] text-white disabled:opacity-60"
+            className="inline-flex h-12 flex-1 items-center justify-center rounded-full bg-[#5c4336] px-4 text-xs font-semibold tracking-[0.16em] text-white disabled:opacity-60"
           >
             {outOfStock ? "STOKTA YOK" : pending ? "EKLENİYOR" : "SEPETE EKLE"}
           </button>
@@ -87,7 +87,7 @@ export function AddToCart({
           name="intent"
           value="buy"
           disabled={disabled}
-          className="inline-flex h-12 items-center justify-center rounded-full border border-[#3d2b22] bg-white text-xs font-semibold tracking-[0.14em] text-[#3d2b22] disabled:opacity-60"
+          className="inline-flex h-12 items-center justify-center rounded-full border border-[#5c4336] bg-white text-xs font-semibold tracking-[0.16em] text-[#5c4336] disabled:opacity-60"
         >
           HEMEN AL
         </button>
