@@ -136,7 +136,6 @@ export function CartDrawer({ cart }: { cart: CartView }) {
     };
   }, [present]);
 
-  const onProduct = pathname.startsWith("/urun/");
   const onCartPage = pathname === "/sepet";
 
   useEffect(() => {
@@ -148,10 +147,8 @@ export function CartDrawer({ cart }: { cart: CartView }) {
   }, []);
   const place = lifted
     ? "bottom-48 sm:bottom-28"
-    : onProduct
-      ? "bottom-24 lg:bottom-6"
-      : "bottom-[max(1.25rem,env(safe-area-inset-bottom))] lg:bottom-6";
-  const shown = visible && !open && !onCartPage && !onProduct;
+    : "bottom-[max(1.25rem,env(safe-area-inset-bottom))] lg:bottom-6";
+  const shown = visible && !open && !onCartPage;
 
   return (
     <>

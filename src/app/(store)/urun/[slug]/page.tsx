@@ -123,7 +123,7 @@ export default async function ProductPage({ params }: ProductPageProps) {
   const description = product.summary || product.description || product.name;
 
   return (
-    <article className="mx-auto max-w-5xl px-4 py-6 text-[#3f2e27] sm:px-6 sm:py-8">
+    <article className="mx-auto max-w-6xl px-4 py-6 text-[#3f2e27] sm:px-6 sm:py-8">
       <ProductSurface />
       <JsonLd
         data={{
@@ -188,7 +188,7 @@ export default async function ProductPage({ params }: ProductPageProps) {
         name={product.name}
         value={product.price}
       />
-      <div className="grid items-start gap-8 lg:grid-cols-[1.15fr_0.9fr] lg:gap-10">
+      <div className="grid items-start gap-8 lg:grid-cols-[minmax(0,1fr)_minmax(22rem,1fr)] lg:gap-12">
         <ProductGallery
           images={product.images}
           name={product.name}
@@ -202,15 +202,13 @@ export default async function ProductPage({ params }: ProductPageProps) {
               <span aria-hidden>★</span> En Çok Satan
             </p>
           ) : null}
-          <div className="mt-2 flex items-start justify-between gap-3">
-            <h1 className="text-[1.65rem] leading-tight font-bold tracking-tight text-[#3f2e27]">
-              {product.name}
-            </h1>
-            <p className="shrink-0 pt-1 text-xs font-medium text-[#e07b2d]">
-              <span aria-hidden>🔥 </span>
-              Son 24 saatte {buyers} kişi aldı
-            </p>
-          </div>
+          <p className="mt-2 text-xs font-medium text-[#e07b2d]">
+            <span aria-hidden>🔥 </span>
+            Son 24 saatte {buyers} kişi aldı
+          </p>
+          <h1 className="mt-2 text-[1.65rem] leading-tight font-bold tracking-tight text-[#3f2e27]">
+            {product.name}
+          </h1>
           {highlights.length > 0 ? (
             <ul className="mt-2 space-y-1">
               {highlights.map((line) => (

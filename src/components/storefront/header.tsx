@@ -7,13 +7,10 @@ import type { CartView } from "@/lib/cart-view";
 import { CartDrawer } from "./cart-drawer";
 import {
   AccountIcon,
-  CartIcon,
   CloseIcon,
   HeartIcon,
   MenuIcon,
   SearchIcon,
-  ShieldIcon,
-  ShippingIcon,
 } from "./icons";
 import { MobileMenu } from "./mobile-menu";
 
@@ -22,205 +19,25 @@ type HeaderCategory = {
   name: string;
 };
 
-function shippingLine(limit: number | null) {
-  const amount =
-    limit && limit > 0
-      ? new Intl.NumberFormat("tr-TR", { maximumFractionDigits: 0 }).format(
-          limit,
-        )
-      : "1500";
-  return `${amount} TL Üzeri Alışverişlerde Ücretsiz Kargo`;
-}
-
-function ProductBar({
-  categories,
-  cart,
-  wishlistCount,
-  accountName,
-  freeShippingLimit,
-}: {
-  categories: HeaderCategory[];
-  cart: CartView;
-  wishlistCount: number;
-  accountName?: string | null;
-  freeShippingLimit: number | null;
-}) {
-  const pathname = usePathname();
-  const searchRef = useRef<HTMLInputElement>(null);
-  const [menuOpen, setMenuOpen] = useState(false);
-  const [searchOpen, setSearchOpen] = useState(false);
-  const iconButton =
-    "grid h-10 w-10 shrink-0 place-items-center rounded-full text-[#3f2e27]";
-
-  useEffect(() => {
-    if (!searchOpen) {
-      return;
-    }
-    searchRef.current?.focus();
-    function onKeyDown(event: KeyboardEvent) {
-      if (event.key === "Escape") {
-        setSearchOpen(false);
-      }
-    }
-    window.addEventListener("keydown", onKeyDown);
-    return () => window.removeEventListener("keydown", onKeyDown);
-  }, [searchOpen]);
-
-  useEffect(() => {
-    setSearchOpen(false);
-    setMenuOpen(false);
-  }, [pathname]);
-
-  return (
-    <header className="border-b border-[#eadfd3] bg-white">
-      <div className="flex flex-wrap items-center justify-center gap-x-4 gap-y-1 border-b border-[#eadfd3] px-3 py-1.5 text-[10px] tracking-wide text-[#8a7b70] sm:text-[11px]">
-        <span className="inline-flex items-center gap-1.5">
-          <ShippingIcon className="h-3.5 w-3.5" />
-          {shippingLine(freeShippingLimit)}
-        </span>
-        <span className="hidden h-3 w-px bg-[#e5d8c8] sm:block" aria-hidden />
-        <span className="inline-flex items-center gap-1.5">
-          <ShieldIcon className="h-3.5 w-3.5" />
-          Güvenli Alışveriş
-        </span>
-      </div>
-      <div className="relative mx-auto flex h-16 max-w-6xl items-center px-3 sm:px-5">
-        <button
-          type="button"
-          className="grid h-10 w-10 place-items-center text-espresso"
-          aria-label="Menüyü aç"
-          aria-expanded={menuOpen}
-          onClick={() => setMenuOpen(true)}
-        >
-          <MenuIcon className="h-5 w-5" />
-        </button>
-        <Link
-          href="/"
-          className="font-display absolute left-1/2 -translate-x-1/2 text-base font-medium tracking-tight text-[#3f2e27] sm:text-xl"
-        >
-          Yanmersan
-          <span className="relative inline-block">
-            <svg
-              viewBox="0 0 24 10"
-              aria-hidden="true"
-              className="absolute -top-2 left-1/2 h-2 w-3.5 -translate-x-1/2 text-[#3f2e27]"
-            >
-              <path
-                d="M2 9 12 1.5 22 9"
-                fill="none"
-                stroke="currentColor"
-                strokeWidth="1.6"
-                strokeLinejoin="round"
-              />
-            </svg>
-            Home
-          </span>
-        </Link>
-        <div className="relative ml-auto flex items-center">
-          <form
-            action="/ara"
-            className={`absolute top-1/2 right-full mr-1 -translate-y-1/2 overflow-hidden rounded-full border border-line bg-white transition-[width,opacity] duration-300 ${
-              searchOpen
-                ? "w-40 opacity-100 sm:w-64"
-                : "pointer-events-none w-0 opacity-0"
-            }`}
-            aria-hidden={!searchOpen}
-          >
-            <label htmlFor="urun-arama" className="sr-only">
-              Ürün ara
-            </label>
-            <div className="relative">
-              <SearchIcon className="pointer-events-none absolute top-1/2 left-3 h-4 w-4 -translate-y-1/2 text-espresso" />
-              <input
-                ref={searchRef}
-                id="urun-arama"
-                name="q"
-                type="search"
-                placeholder="Ara"
-                tabIndex={searchOpen ? 0 : -1}
-                className="search-field h-10 w-full appearance-none rounded-full border-0 bg-white pr-3 pl-9 text-sm text-espresso outline-none placeholder:text-muted"
-              />
-            </div>
-          </form>
-          <button
-            type="button"
-            className={iconButton}
-            aria-label={searchOpen ? "Aramayı kapat" : "Ara"}
-            aria-expanded={searchOpen}
-            onClick={() => setSearchOpen((open) => !open)}
-          >
-            {searchOpen ? (
-              <CloseIcon className="h-5 w-5" />
-            ) : (
-              <SearchIcon className="h-5 w-5" />
-            )}
-          </button>
-          <Link
-            href="/istek-listesi"
-            aria-label={
-              wishlistCount > 0
-                ? `İstek listesi, ${wishlistCount} ürün`
-                : "İstek listesi"
-            }
-            className={`${iconButton} relative`}
-          >
-            <HeartIcon className="h-5 w-5" filled={wishlistCount > 0} />
-          </Link>
-          <Link
-            href="/hesap"
-            aria-label={accountName ? `Hesap, ${accountName}` : "Hesap"}
-            className={iconButton}
-          >
-            <AccountIcon className="h-5 w-5" />
-          </Link>
-          <button
-            type="button"
-            className={`${iconButton} relative`}
-            aria-label={
-              cart.count > 0 ? `Sepet, ${cart.count} ürün` : "Sepet"
-            }
-            onClick={() =>
-              window.dispatchEvent(new Event("yanmersan:open-cart"))
-            }
-          >
-            <CartIcon className="h-5 w-5" />
-            {cart.count > 0 ? (
-              <span className="absolute top-1.5 right-1.5 h-2 w-2 rounded-full bg-[#d64545]" />
-            ) : null}
-          </button>
-        </div>
-      </div>
-      <CartDrawer cart={cart} />
-      <MobileMenu
-        categories={categories}
-        open={menuOpen}
-        onClose={() => setMenuOpen(false)}
-      />
-    </header>
-  );
-}
-
 export function Header({
   categories,
   cart,
   wishlistCount,
   accountName,
-  freeShippingLimit = null,
 }: {
   categories: HeaderCategory[];
   cart: CartView;
   wishlistCount: number;
   accountName?: string | null;
-  freeShippingLimit?: number | null;
 }) {
   const pathname = usePathname();
   const searchRef = useRef<HTMLInputElement>(null);
   const [menuOpen, setMenuOpen] = useState(false);
   const [searchOpen, setSearchOpen] = useState(false);
   const [scrolled, setScrolled] = useState(false);
-  const onProduct = pathname.startsWith("/urun/");
+  const solid = scrolled || pathname.startsWith("/urun/");
   const iconButton = `grid h-11 w-11 shrink-0 place-items-center rounded-full transition-colors duration-500 motion-reduce:transition-none ${
-    scrolled ? "text-espresso" : "text-white"
+    solid ? "text-espresso" : "text-white"
   }`;
 
   useEffect(() => {
@@ -259,36 +76,24 @@ export function Header({
     };
   }, [pathname]);
 
-  if (onProduct) {
-    return (
-      <ProductBar
-        categories={categories}
-        cart={cart}
-        wishlistCount={wishlistCount}
-        accountName={accountName}
-        freeShippingLimit={freeShippingLimit}
-      />
-    );
-  }
-
   return (
     <header>
       <div
         aria-hidden
         className={`header-scrim pointer-events-none absolute inset-x-0 top-0 h-44 transition-opacity duration-500 ease-out motion-reduce:transition-none ${
-          scrolled ? "opacity-0" : "opacity-100"
+          solid ? "opacity-0" : "opacity-100"
         }`}
       />
       <div
         className={`relative z-10 mx-auto transition-[max-width,padding] duration-500 ease-out motion-reduce:transition-none ${
-          scrolled
+          solid
             ? "max-w-6xl px-3 pt-3 pb-2 sm:px-5 sm:pt-4"
             : "max-w-[100vw] px-3 pt-0 pb-0 sm:px-6"
         }`}
       >
         <div
           className={`@container relative flex items-center border transition-all duration-500 ease-out motion-reduce:transition-none ${
-            scrolled
+            solid
               ? "h-14 rounded-full border-white/80 bg-card/92 px-1.5 shadow-[0_12px_40px_-16px_rgb(74_52_38/0.45)] backdrop-blur-xl sm:h-16 sm:px-2.5"
               : "h-16 rounded-none border-transparent bg-transparent px-1 shadow-none sm:h-[4.75rem] sm:px-2"
           }`}
@@ -297,7 +102,7 @@ export function Header({
             href="/"
             className={`font-display shrink-0 px-2.5 text-lg tracking-tight transition-colors duration-500 sm:px-3 sm:text-[1.35rem] motion-reduce:transition-none ${
               searchOpen ? "hidden sm:inline" : ""
-            } ${scrolled ? "text-espresso" : "text-white"}`}
+            } ${solid ? "text-espresso" : "text-white"}`}
           >
             Yanmersanhome
           </Link>
@@ -317,7 +122,7 @@ export function Header({
                   href={href}
                   aria-current={active ? "page" : undefined}
                   className={`rounded-full px-4 py-2 text-base tracking-[0.01em] transition-colors duration-500 motion-reduce:transition-none ${
-                    scrolled
+                    solid
                       ? active
                         ? "bg-cream text-espresso"
                         : "text-espresso/75 hover:bg-cream/80 hover:text-espresso"
