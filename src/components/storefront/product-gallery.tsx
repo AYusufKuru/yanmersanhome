@@ -51,10 +51,10 @@ export function ProductGallery({
           <img
             src={current.url}
             alt={current.alt || name}
-            className="aspect-[5/4] w-full object-cover"
+            className="aspect-[3/4] w-full object-contain lg:aspect-[5/4] lg:object-cover"
           />
         ) : (
-          <div className="aspect-[5/4] w-full" />
+          <div className="aspect-[3/4] w-full lg:aspect-[5/4]" />
         )}
         {wishlist ? (
           <div className="absolute top-1.5 right-1.5 lg:top-3 lg:right-3">{wishlist}</div>

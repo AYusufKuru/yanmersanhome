@@ -188,7 +188,7 @@ export default async function ProductPage({ params }: ProductPageProps) {
         name={product.name}
         value={product.price}
       />
-      <div className="grid grid-cols-[minmax(0,1.45fr)_minmax(0,0.7fr)] items-start gap-3 lg:grid-cols-[minmax(0,1fr)_minmax(22rem,1fr)] lg:gap-12">
+      <div className="grid grid-cols-1 items-start gap-5 lg:grid-cols-[minmax(0,1fr)_minmax(22rem,1fr)] lg:gap-12">
         <div className="lg:row-span-2">
           <ProductGallery
             images={product.images}
@@ -200,15 +200,15 @@ export default async function ProductPage({ params }: ProductPageProps) {
         </div>
         <div>
           {product.featured ? (
-            <p className="inline-flex items-center gap-1 rounded-full bg-[#c6a15a] px-2 py-0.5 text-[10px] font-medium text-white lg:px-2.5 lg:py-1 lg:text-[11px]">
+            <p className="inline-flex items-center gap-1 rounded-full bg-[#c6a15a] px-2.5 py-1 text-xs font-medium text-white lg:py-1 lg:text-[11px]">
               <span aria-hidden>★</span> En Çok Satan
             </p>
           ) : null}
-          <p className="mt-1.5 text-[10px] font-medium text-[#e07b2d] lg:mt-2 lg:text-xs">
+          <p className="mt-2 text-xs font-medium text-[#e07b2d] lg:mt-2">
             <span aria-hidden>🔥 </span>
             Son 24 saatte {buyers} kişi aldı
           </p>
-          <h1 className="mt-1 text-[15px] leading-tight font-bold tracking-tight text-[#3f2e27] lg:mt-2 lg:text-[1.65rem]">
+          <h1 className="mt-2 text-lg leading-tight font-bold tracking-tight text-[#3f2e27] lg:mt-2 lg:text-[1.65rem]">
             {product.name}
           </h1>
           <div className="hidden lg:block">
@@ -228,7 +228,7 @@ export default async function ProductPage({ params }: ProductPageProps) {
               </ul>
             ) : null}
           </div>
-          <p className="mt-1.5 flex flex-wrap items-center gap-1.5 text-[11px] text-[#3f2e27] lg:mt-2 lg:gap-2 lg:text-sm">
+          <p className="mt-2 flex flex-wrap items-center gap-2 text-sm text-[#3f2e27] lg:mt-2">
             <StarRow
               value={score ? (product.ratingAverage ?? 0) : 0}
               size="md"
@@ -246,21 +246,21 @@ export default async function ProductPage({ params }: ProductPageProps) {
           </p>
           <p className="mt-3 flex flex-wrap items-end gap-2.5">
             {product.stock > 0 ? (
-              <span className="text-xl leading-none font-bold tracking-tight text-[#3f2e27] lg:text-[2rem]">
+              <span className="text-2xl leading-none font-bold tracking-tight text-[#3f2e27] lg:text-[2rem]">
                 {formatLira(product.price)}
               </span>
             ) : (
-              <span className="text-xl leading-none font-bold text-[#3f2e27]/40 lg:text-[2rem]">
+              <span className="text-2xl leading-none font-bold text-[#3f2e27]/40 lg:text-[2rem]">
                 Stokta yok
               </span>
             )}
             {compare && product.stock > 0 ? (
-              <span className="pb-0.5 text-xs text-[#b3a69c] line-through lg:text-base">
+              <span className="pb-0.5 text-sm text-[#b3a69c] line-through lg:text-base">
                 {formatLira(compare)}
               </span>
             ) : null}
             {discount > 0 && product.stock > 0 ? (
-              <span className="mb-0.5 rounded-full bg-[#3a2a22] px-1.5 py-0.5 text-[10px] font-semibold tracking-wide text-white lg:px-2 lg:py-1 lg:text-[11px]">
+              <span className="mb-0.5 rounded-full bg-[#3a2a22] px-2 py-1 text-xs font-semibold tracking-wide text-white lg:py-1 lg:text-[11px]">
                 %{discount} İNDİRİM
               </span>
             ) : null}
@@ -279,13 +279,13 @@ export default async function ProductPage({ params }: ProductPageProps) {
             formId={`satin-al-${product.slug}`}
           />
         </div>
-        <div className="col-span-2 lg:col-span-1">
+        <div className="lg:col-span-1">
           {highlights.length > 0 ? (
             <ul className="mb-3 space-y-1 lg:hidden">
               {highlights.map((line) => (
                 <li
                   key={line}
-                  className="flex items-start gap-1 text-[11px] leading-snug text-[#3f2e27]"
+                  className="flex items-start gap-1.5 text-sm leading-snug text-[#3f2e27]"
                 >
                   <span className="text-[#2f9d4a]" aria-hidden>
                     ✓
@@ -295,7 +295,7 @@ export default async function ProductPage({ params }: ProductPageProps) {
               ))}
             </ul>
           ) : null}
-          <ul className="mt-3 grid grid-cols-3 gap-1 text-center text-[9px] leading-snug text-[#3f2e27] lg:mt-5 lg:gap-2 lg:text-[11px]">
+          <ul className="mt-4 grid grid-cols-3 gap-2 text-center text-[11px] leading-snug text-[#3f2e27] lg:mt-5">
             <li className="flex flex-col items-center gap-1.5">
               <svg viewBox="0 0 24 24" className="h-6 w-6 rounded-md border border-[#eadfd3] p-1 lg:h-8 lg:w-8 lg:rounded-lg lg:p-1.5" aria-hidden="true">
                 <path
