@@ -272,10 +272,28 @@ function refreshCart() {
   revalidatePath("/", "layout");
 }
 
+function parseCustomSize(raw: string | null) {
+  const text = raw?.trim() ?? "";
+  if (!text) {
+    return null;
+  }
+  const match = /^(\d+)\s*x\s*(\d+)$/i.exec(text);
+  if (!match) {
+    return { error: "Ölçüyü en ve boy olarak girin." };
+  }
+  const width = Number(match[1]);
+  const height = Number(match[2]);
+  if (width < 1 || height < 1 || width > 400 || height > 400) {
+    return { error: "Ölçü 1 ile 400 cm arasında olmalı." };
+  }
+  return { label: `${width} x ${height}` };
+}
+
 export async function addProduct(
   slug: string,
   quantity: number,
   sizeId: string | null = null,
+  customSize: string | null = null,
 ) {
   const parsed = parseQuantity(quantity);
   if (!parsed) {
@@ -297,14 +315,20 @@ export async function addProduct(
     return { error: "Bu ürün şu an sepete eklenemiyor." };
   }
 
+  const custom = parseCustomSize(customSize);
+  if (custom && "error" in custom) {
+    return { error: custom.error };
+  }
+
   let chosen = product.sizes.length === 1 ? product.sizes[0] : null;
-  if (product.sizes.length > 1) {
+  if (!custom && product.sizes.length > 1) {
     chosen = product.sizes.find((size) => size.id === sizeId) ?? null;
     if (!chosen) {
       return { error: "Ölçü seçin." };
     }
   }
-  const sizeLabel = chosen?.label ?? "";
+  const sizeLabel = custom?.label ?? chosen?.label ?? "";
+  const chosenId = custom ? null : (chosen?.id ?? null);
 
   const cart = await getOrCreateCart();
   const current = cart.items.find(
@@ -326,11 +350,11 @@ export async function addProduct(
     create: {
       cartId: cart.id,
       productId: product.id,
-      sizeId: chosen?.id ?? null,
+      sizeId: chosenId,
       sizeLabel,
       quantity: next,
     },
-    update: { quantity: next, sizeId: chosen?.id ?? null },
+    update: { quantity: next, sizeId: chosenId },
   });
   refreshCart();
   return {};

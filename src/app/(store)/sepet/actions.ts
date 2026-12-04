@@ -18,8 +18,9 @@ export async function addToCart(
   const slug = String(formData.get("slug") ?? "");
   const quantity = Number(formData.get("quantity"));
   const sizeId = String(formData.get("sizeId") ?? "").trim();
+  const customSize = String(formData.get("customSize") ?? "").trim();
   const intent = String(formData.get("intent") ?? "cart");
-  const result = await addProduct(slug, quantity, sizeId || null);
+  const result = await addProduct(slug, quantity, sizeId || null, customSize || null);
   if (result.error) {
     return { error: result.error };
   }
