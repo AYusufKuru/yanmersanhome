@@ -270,6 +270,14 @@ export default async function ProductPage({ params }: ProductPageProps) {
               {offerLabel(offer)}
             </p>
           ) : null}
+          <SizePicker sizes={sizes} formId={`satin-al-${product.slug}`} />
+          <AddToCart
+            slug={product.slug}
+            stock={product.stock}
+            price={product.price}
+            saved={saved}
+            formId={`satin-al-${product.slug}`}
+          />
         </div>
         <div className="col-span-2 lg:col-span-1">
           {highlights.length > 0 ? (
@@ -287,14 +295,6 @@ export default async function ProductPage({ params }: ProductPageProps) {
               ))}
             </ul>
           ) : null}
-          <SizePicker sizes={sizes} formId={`satin-al-${product.slug}`} />
-          <AddToCart
-            slug={product.slug}
-            stock={product.stock}
-            price={product.price}
-            saved={saved}
-            formId={`satin-al-${product.slug}`}
-          />
           <ul className="mt-3 grid grid-cols-3 gap-1 text-center text-[9px] leading-snug text-[#3f2e27] lg:mt-5 lg:gap-2 lg:text-[11px]">
             <li className="flex flex-col items-center gap-1.5">
               <svg viewBox="0 0 24 24" className="h-6 w-6 rounded-md border border-[#eadfd3] p-1 lg:h-8 lg:w-8 lg:rounded-lg lg:p-1.5" aria-hidden="true">
