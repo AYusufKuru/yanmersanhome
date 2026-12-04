@@ -68,10 +68,23 @@ function createPrisma() {
 
 const globalForPrisma = globalThis as unknown as {
   prisma?: ReturnType<typeof createPrisma>;
+  prismaTag?: string;
 };
+
+const prismaTag = "product-area-price";
+
+if (
+  process.env.NODE_ENV !== "production" &&
+  globalForPrisma.prisma &&
+  globalForPrisma.prismaTag !== prismaTag
+) {
+  void globalForPrisma.prisma.$disconnect().catch(() => undefined);
+  globalForPrisma.prisma = undefined;
+}
 
 export const prisma = globalForPrisma.prisma ?? createPrisma();
 
 if (process.env.NODE_ENV !== "production") {
   globalForPrisma.prisma = prisma;
+  globalForPrisma.prismaTag = prismaTag;
 }
