@@ -154,7 +154,7 @@ export default async function ProductPage({ params }: ProductPageProps) {
         name={product.name}
         value={product.price}
       />
-      <div className="rounded-[2rem] bg-card/62 p-6 sm:p-8 lg:p-10">
+      <div className="surface-panel rounded-[2rem] p-6 sm:p-8 lg:p-10">
         <BackButton fallback={`/kategori/${product.categorySlug}`} />
         <div className="mt-6 grid items-start gap-8 lg:grid-cols-2 lg:gap-14">
           <ProductGallery images={product.images} name={product.name} />
