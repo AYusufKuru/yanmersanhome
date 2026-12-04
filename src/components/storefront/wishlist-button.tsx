@@ -51,7 +51,7 @@ export function WishlistButton({
           variant === "text"
             ? "inline-flex items-center gap-1.5 text-xs text-[#8a7b70] disabled:opacity-60"
             : variant === "overlay"
-              ? `grid h-9 w-9 place-items-center rounded-full bg-white/90 shadow-sm disabled:opacity-60 ${
+              ? `grid h-7 w-7 place-items-center rounded-full bg-white/90 shadow-sm disabled:opacity-60 lg:h-9 lg:w-9 ${
                   on ? "text-coffee" : "text-espresso"
                 }`
               : `grid h-12 w-12 shrink-0 place-items-center rounded-full border border-line bg-card disabled:opacity-60 ${

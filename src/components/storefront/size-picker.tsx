@@ -12,9 +12,9 @@ export function SizePicker({
   const [selected, setSelected] = useState(sizes[0]?.id ?? "");
 
   return (
-    <div className="mt-4 rounded-2xl border border-[#eadfd3] bg-white px-4 py-3">
-      <p className="text-sm font-semibold text-[#3f2e27]">Özel Ölçü Seçeneği</p>
-      <p className="mt-0.5 text-xs text-[#8a7b70]">
+    <div className="mt-2.5 rounded-xl border border-[#eadfd3] bg-white px-2.5 py-2 lg:mt-4 lg:rounded-2xl lg:px-4 lg:py-3">
+      <p className="text-xs font-semibold text-[#3f2e27] lg:text-sm">Özel Ölçü Seçeneği</p>
+      <p className="mt-0.5 text-[10px] text-[#8a7b70] lg:text-xs">
         İstediğiniz ölçüde üretim yapılır.
       </p>
       {sizes.length > 0 ? (

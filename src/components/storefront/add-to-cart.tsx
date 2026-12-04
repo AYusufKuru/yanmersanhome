@@ -31,7 +31,7 @@ export function AddToCart({
   }, [state]);
 
   return (
-    <div className="mt-4">
+    <div className="mt-2.5 lg:mt-4">
       <form
         id={formId}
         action={action}
@@ -42,22 +42,22 @@ export function AddToCart({
             currency: "TRY",
           });
         }}
-        className="grid gap-2.5"
+        className="grid gap-1.5 lg:gap-2.5"
       >
         <input type="hidden" name="slug" value={slug} />
         <input type="hidden" name="quantity" value={quantity} />
         <div className="flex items-center gap-2">
-          <div className="inline-flex h-12 shrink-0 items-center rounded-full border border-[#eadfd3] bg-white">
+          <div className="inline-flex h-9 shrink-0 items-center rounded-full border border-[#eadfd3] bg-white lg:h-12">
             <button
               type="button"
               aria-label="Adedi azalt"
               disabled={outOfStock || quantity <= 1}
               onClick={() => setQuantity((value) => Math.max(1, value - 1))}
-              className="grid h-12 w-10 place-items-center rounded-full text-lg text-espresso disabled:opacity-40"
+              className="grid h-9 w-7 place-items-center rounded-full text-base text-espresso disabled:opacity-40 lg:h-12 lg:w-10 lg:text-lg"
             >
               −
             </button>
-            <span className="min-w-5 text-center text-sm text-espresso">
+            <span className="min-w-4 text-center text-xs text-espresso lg:min-w-5 lg:text-sm">
               {quantity}
             </span>
             <button
@@ -67,7 +67,7 @@ export function AddToCart({
               onClick={() =>
                 setQuantity((value) => Math.min(max, value + 1))
               }
-              className="grid h-12 w-10 place-items-center rounded-full text-lg text-espresso disabled:opacity-40"
+              className="grid h-9 w-7 place-items-center rounded-full text-base text-espresso disabled:opacity-40 lg:h-12 lg:w-10 lg:text-lg"
             >
               +
             </button>
@@ -77,7 +77,7 @@ export function AddToCart({
             name="intent"
             value="cart"
             disabled={disabled}
-            className="inline-flex h-12 flex-1 items-center justify-center rounded-full bg-[#5c4336] px-4 text-xs font-semibold tracking-[0.16em] text-white disabled:opacity-60"
+            className="inline-flex h-9 flex-1 items-center justify-center rounded-full bg-[#5c4336] px-2 text-[10px] font-semibold tracking-[0.12em] text-white disabled:opacity-60 lg:h-12 lg:px-4 lg:text-xs lg:tracking-[0.16em]"
           >
             {outOfStock ? "STOKTA YOK" : pending ? "EKLENİYOR" : "SEPETE EKLE"}
           </button>
@@ -87,7 +87,7 @@ export function AddToCart({
           name="intent"
           value="buy"
           disabled={disabled}
-          className="inline-flex h-12 items-center justify-center rounded-full border border-[#5c4336] bg-white text-xs font-semibold tracking-[0.16em] text-[#5c4336] disabled:opacity-60"
+          className="inline-flex h-9 items-center justify-center rounded-full border border-[#5c4336] bg-white text-[10px] font-semibold tracking-[0.12em] text-[#5c4336] disabled:opacity-60 lg:h-12 lg:text-xs lg:tracking-[0.16em]"
         >
           HEMEN AL
         </button>

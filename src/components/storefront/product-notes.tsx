@@ -28,14 +28,14 @@ function Note({
 }) {
   return (
     <details className="group border-b border-[#eadfd3]">
-      <summary className="flex cursor-pointer list-none items-center gap-3 py-3.5 text-sm font-medium text-[#3f2e27]">
+      <summary className="flex cursor-pointer list-none items-center gap-2 py-2.5 text-xs font-medium text-[#3f2e27] lg:gap-3 lg:py-3.5 lg:text-sm">
         <span className="text-espresso/80">{icon}</span>
         <span className="flex-1">{title}</span>
         <span className="text-muted transition-transform group-open:rotate-180">
           <Chevron />
         </span>
       </summary>
-      <div className="pb-4 pl-8 text-sm leading-6 text-muted">{children}</div>
+      <div className="pb-3 pl-6 text-xs leading-5 text-muted lg:pb-4 lg:pl-8 lg:text-sm lg:leading-6">{children}</div>
     </details>
   );
 }
@@ -48,7 +48,7 @@ function Facts({ facts }: { facts: ProductFact[] }) {
     <dl className="grid gap-2">
       {facts.map((fact) => (
         <div key={`${fact.label}-${fact.value}`} className="flex gap-3">
-          <dt className="w-28 shrink-0 text-espresso">{fact.label}</dt>
+          <dt className="w-16 shrink-0 text-espresso lg:w-28">{fact.label}</dt>
           <dd>{fact.value}</dd>
         </div>
       ))}

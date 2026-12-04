@@ -76,10 +76,10 @@ function ReviewCard({
   const name = formatPersonName(review.user.name);
   const initial = name.charAt(0).toLocaleUpperCase("tr-TR");
   return (
-    <article className="rounded-2xl bg-[#f4efe8] p-4">
-      <div className="flex items-start justify-between gap-3">
-        <div className="flex min-w-0 items-start gap-3">
-          <span className="grid h-9 w-9 shrink-0 place-items-center rounded-full bg-white text-sm font-medium text-[#3f2e27]">
+    <article className="rounded-xl bg-[#f4efe8] p-2.5 lg:rounded-2xl lg:p-4">
+      <div className="flex items-start justify-between gap-2 lg:gap-3">
+        <div className="flex min-w-0 items-start gap-2 lg:gap-3">
+          <span className="grid h-7 w-7 shrink-0 place-items-center rounded-full bg-white text-xs font-medium text-[#3f2e27] lg:h-9 lg:w-9 lg:text-sm">
             {initial || "?"}
           </span>
           <div className="min-w-0">
@@ -162,12 +162,12 @@ export function ProductFeedback({
   return (
     <section
       id="degerlendirmeler"
-      className="mt-12 scroll-mt-28 border-t border-[#eadfd3] pt-8"
+      className="mt-8 scroll-mt-28 border-t border-[#eadfd3] pt-5 lg:mt-12 lg:pt-8"
     >
-      <h2 className="text-2xl font-bold text-[#3f2e27]">Müşteri Yorumları</h2>
-      <div className="mt-6 grid items-start gap-8 lg:grid-cols-2">
+      <h2 className="text-lg font-bold text-[#3f2e27] lg:text-2xl">Müşteri Yorumları</h2>
+      <div className="mt-4 grid grid-cols-2 items-start gap-3 lg:mt-6 lg:gap-8">
         <div>
-          <p className="text-4xl font-bold tracking-tight text-[#3f2e27]">
+          <p className="text-2xl font-bold tracking-tight text-[#3f2e27] lg:text-4xl">
             {score}
           </p>
           <div className="mt-2">
@@ -177,7 +177,7 @@ export function ProductFeedback({
               tone="gold"
             />
           </div>
-          <p className="mt-1 text-sm text-[#8a7b70]">
+          <p className="mt-1 text-[11px] text-[#8a7b70] lg:text-sm">
             ({reviewCount} Değerlendirme)
           </p>
           <ul className="mt-5 space-y-2">
@@ -187,7 +187,7 @@ export function ProductFeedback({
                   ? Math.round((counts[star] / reviewCount) * 100)
                   : 0;
               return (
-                <li key={star} className="grid grid-cols-[4.5rem_1fr_2.5rem] items-center gap-3 text-sm text-[#3f2e27]">
+                <li key={star} className="grid grid-cols-[3.1rem_1fr_1.8rem] items-center gap-1.5 text-[10px] text-[#3f2e27] lg:grid-cols-[4.5rem_1fr_2.5rem] lg:gap-3 lg:text-sm">
                   <span>
                     {star} Yıldız
                   </span>
@@ -204,7 +204,7 @@ export function ProductFeedback({
           </ul>
         </div>
         <div>
-          <div className="flex items-center justify-between gap-3 text-sm">
+          <div className="flex items-center justify-between gap-2 text-[11px] lg:gap-3 lg:text-sm">
             <p className="inline-flex items-center gap-1.5 font-medium text-[#3f2e27]">
               <svg viewBox="0 0 24 24" className="h-4 w-4" aria-hidden="true">
                 <path
