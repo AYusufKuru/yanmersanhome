@@ -19,11 +19,25 @@ function connectionClosed(error: unknown) {
   );
 }
 
+function databaseUrl(raw: string) {
+  try {
+    const url = new URL(raw);
+    const mode = url.searchParams.get("sslmode");
+    if (mode === "prefer" || mode === "require" || mode === "verify-ca") {
+      url.searchParams.set("sslmode", "verify-full");
+    }
+    return url.toString();
+  } catch {
+    return raw;
+  }
+}
+
 function createPrisma() {
-  const connectionString = process.env.DATABASE_URL;
-  if (!connectionString) {
+  const raw = process.env.DATABASE_URL;
+  if (!raw) {
     throw new Error("DATABASE_URL tanımlı değil.");
   }
+  const connectionString = databaseUrl(raw);
 
   const host = new URL(connectionString).hostname;
   const pool = new Pool({
