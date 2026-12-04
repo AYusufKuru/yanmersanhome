@@ -15,13 +15,14 @@ const cardClass =
 
 export default async function AdminHomePage() {
   await requireAdmin();
-  const [categories, products, orders, pendingOrders, coupons] =
+  const [categories, products, orders, pendingOrders, coupons, offers] =
     await Promise.all([
       prisma.category.count(),
       prisma.product.count(),
       prisma.order.count(),
       prisma.order.count({ where: { status: "PENDING" } }),
       prisma.coupon.count({ where: { active: true } }),
+      prisma.offer.count({ where: { active: true } }),
     ]);
 
   return (
@@ -60,6 +61,13 @@ export default async function AdminHomePage() {
                 : `${orders} sipariş`
           }
           icon={<ReceiptIcon />}
+        />
+        <PanelCard
+          href="/admin/teklifler"
+          title="Teklifler"
+          detail="Adet dolunca yüzde indirim"
+          stat={offers === 0 ? "Aktif teklif yok" : `${offers} aktif`}
+          icon={<OfferIcon />}
         />
         <PanelCard
           href="/admin/kuponlar"
@@ -149,6 +157,27 @@ function ReceiptIcon() {
         stroke="currentColor"
         strokeWidth="1.6"
         strokeLinecap="round"
+      />
+    </svg>
+  );
+}
+
+function OfferIcon() {
+  return (
+    <svg viewBox="0 0 24 24" aria-hidden="true" className="h-5 w-5">
+      <path
+        d="M5 8.5h14M7 12h6M7 15.5h4"
+        fill="none"
+        stroke="currentColor"
+        strokeWidth="1.6"
+        strokeLinecap="round"
+      />
+      <path
+        d="M4.5 5.5h15v13h-15z"
+        fill="none"
+        stroke="currentColor"
+        strokeWidth="1.6"
+        strokeLinejoin="round"
       />
     </svg>
   );

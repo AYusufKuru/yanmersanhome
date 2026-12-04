@@ -8,6 +8,7 @@ import { isUniqueConflict } from "@/lib/admin/labels";
 import { cartCookieName } from "@/lib/cart-cookie";
 import { prisma } from "@/lib/db";
 import { formatPrice } from "@/lib/format";
+import { offersForProducts } from "@/lib/offer";
 import { lira, quoteCart, type QuoteCoupon } from "@/lib/quote";
 
 export type CheckoutDetails = {
@@ -171,6 +172,9 @@ async function createOrder(
       };
     }
 
+    const offers = await offersForProducts(
+      cart.items.map((item) => item.productId),
+    );
     const quoted = quoteCart({
       lines: cart.items.map((item) => {
         const product = byId.get(item.productId)!;
@@ -179,6 +183,7 @@ async function createOrder(
           quantity: item.quantity,
           stock: product.stock,
           active: true,
+          offer: offers.get(item.productId) ?? null,
         };
       }),
       coupon,
@@ -245,7 +250,9 @@ async function createOrder(
         shippingFee: money(quoted.shippingKurus),
         total: money(quoted.totalKurus),
         couponCode:
-          cart.coupon && quoted.discountKurus > 0 ? cart.coupon.code : null,
+          cart.coupon && quoted.couponDiscountKurus > 0
+            ? cart.coupon.code
+            : null,
         items: {
           create: cart.items.map((item, index) => {
             const product = byId.get(item.productId)!;
@@ -270,7 +277,7 @@ async function createOrder(
             provider: "mock",
           },
         },
-        ...(cart.coupon && quoted.discountKurus > 0
+        ...(cart.coupon && quoted.couponDiscountKurus > 0
           ? {
               couponUsage: {
                 create: {

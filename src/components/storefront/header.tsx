@@ -5,7 +5,7 @@ import { usePathname } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 import type { CartView } from "@/lib/cart-view";
 import { CartDrawer } from "./cart-drawer";
-import { AccountIcon, CloseIcon, MenuIcon, SearchIcon } from "./icons";
+import { AccountIcon, CloseIcon, HeartIcon, MenuIcon, SearchIcon } from "./icons";
 import { MobileMenu } from "./mobile-menu";
 
 type HeaderCategory = {
@@ -16,10 +16,12 @@ type HeaderCategory = {
 export function Header({
   categories,
   cart,
+  wishlistCount,
   accountName,
 }: {
   categories: HeaderCategory[];
   cart: CartView;
+  wishlistCount: number;
   accountName?: string | null;
 }) {
   const pathname = usePathname();
@@ -167,6 +169,22 @@ export function Header({
                 <SearchIcon className="h-6 w-6" />
               )}
             </button>
+            <Link
+              href="/istek-listesi"
+              aria-label={
+                wishlistCount > 0
+                  ? `İstek listesi, ${wishlistCount} ürün`
+                  : "İstek listesi"
+              }
+              className={`${iconButton} relative`}
+            >
+              <HeartIcon className="h-6 w-6" filled={wishlistCount > 0} />
+              {wishlistCount > 0 ? (
+                <span className="absolute top-1 right-1 grid h-4 min-w-4 place-items-center rounded-full bg-coffee px-1 text-[10px] leading-none text-background">
+                  {wishlistCount > 9 ? "9+" : wishlistCount}
+                </span>
+              ) : null}
+            </Link>
             <Link
               href="/hesap"
               aria-label={accountName ? `Hesap, ${accountName}` : "Hesap"}

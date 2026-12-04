@@ -7,6 +7,7 @@ import { revalidatePath } from "next/cache";
 import { prisma } from "@/lib/db";
 import { cartCookieName, cartMaxAgeSeconds } from "@/lib/cart-cookie";
 import { emptyCart, type CartView, type CartViewLine } from "@/lib/cart-view";
+import { offerLabel, offersForProducts } from "@/lib/offer";
 import { lira, quoteCart, type QuoteCoupon } from "@/lib/quote";
 
 const maxQuantity = 99;
@@ -148,9 +149,10 @@ async function toView(cart: LoadedCart | null): Promise<CartView> {
     return { ...emptyCart, couponCode: cart?.coupon?.code ?? null };
   }
 
-  const [shipping, coupon] = await Promise.all([
+  const [shipping, coupon, offers] = await Promise.all([
     shippingSettings(),
     couponForQuote(cart),
+    offersForProducts(cart.items.map((item) => item.product.id)),
   ]);
   const quoted = quoteCart({
     lines: cart.items.map((item) => ({
@@ -158,11 +160,21 @@ async function toView(cart: LoadedCart | null): Promise<CartView> {
       quantity: item.quantity,
       stock: item.product.stock,
       active: item.product.status === "ACTIVE",
+      offer: offers.get(item.product.id) ?? null,
     })),
     coupon,
     shippingFeeKurus: shipping.shippingFeeKurus,
     freeShippingLimitKurus: shipping.freeShippingLimitKurus,
     now: await requestNow(),
+  });
+
+  const offerNotes = new Set<string>();
+  cart.items.forEach((item, index) => {
+    const offer = offers.get(item.product.id);
+    const priced = quoted.lines[index];
+    if (offer && priced && priced.offerDiscountKurus > 0) {
+      offerNotes.add(offerLabel(offer));
+    }
   });
 
   const lines: CartViewLine[] = cart.items.map((item, index) => {
@@ -194,6 +206,7 @@ async function toView(cart: LoadedCart | null): Promise<CartView> {
     ),
     couponCode: cart.coupon?.code ?? null,
     couponMessage: cart.coupon ? quoted.couponMessage : null,
+    offerNote: offerNotes.size > 0 ? [...offerNotes].join(" · ") : null,
   };
 }
 

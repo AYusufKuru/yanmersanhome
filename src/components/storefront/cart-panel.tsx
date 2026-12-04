@@ -167,7 +167,12 @@ function Summary({
         </div>
         <div className="flex justify-between gap-4">
           <dt className="text-muted">İndirim</dt>
-          <dd className="text-espresso">{formatPrice(cart.discount)}</dd>
+          <dd className="text-right text-espresso">
+            {formatPrice(cart.discount)}
+            {cart.offerNote ? (
+              <span className="mt-1 block text-xs text-coffee">{cart.offerNote}</span>
+            ) : null}
+          </dd>
         </div>
         <div className="flex justify-between gap-4">
           <dt className="text-muted">Kargo</dt>

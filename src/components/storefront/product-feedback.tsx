@@ -199,21 +199,10 @@ export function ProductFeedback({
           aria-labelledby="degerlendirmeler"
           className="pt-2"
         >
-        {signedIn ? (
-          <ReviewForm
-            key={`${ownReview?.rating ?? 0}-${ownReview?.body ?? ""}`}
-            slug={slug}
-            initialRating={ownReview?.rating ?? 0}
-            initialBody={ownReview?.body ?? ""}
-            editing={ownReview !== null}
-          />
-        ) : (
-          <MemberPrompt text="Yorum ve puan için üye girişi gerekli." />
-        )}
         {reviews.length > 0 ? (
-          <ul className="mt-8 space-y-6">
+          <ul className="space-y-6">
             {reviews.map((review) => (
-              <li key={review.id} className="border-t border-line pt-6">
+              <li key={review.id} className="border-b border-line pb-6">
                 <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
                   <StarRow value={review.rating} />
                   <p className="text-sm text-espresso">
@@ -231,6 +220,17 @@ export function ProductFeedback({
           <p className="mt-6 text-base text-espresso/70">
             Henüz değerlendirme yok.
           </p>
+        )}
+        {signedIn ? (
+          <ReviewForm
+            key={`${ownReview?.rating ?? 0}-${ownReview?.body ?? ""}`}
+            slug={slug}
+            initialRating={ownReview?.rating ?? 0}
+            initialBody={ownReview?.body ?? ""}
+            editing={ownReview !== null}
+          />
+        ) : (
+          <MemberPrompt text="Yorum ve puan için üye girişi gerekli." />
         )}
         </div>
       ) : null}

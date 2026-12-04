@@ -20,6 +20,7 @@ export type CartView = {
   count: number;
   couponCode: string | null;
   couponMessage: string | null;
+  offerNote: string | null;
 };
 
 export const emptyCart: CartView = {
@@ -31,4 +32,5 @@ export const emptyCart: CartView = {
   count: 0,
   couponCode: null,
   couponMessage: null,
+  offerNote: null,
 };

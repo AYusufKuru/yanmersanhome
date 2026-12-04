@@ -12,6 +12,8 @@ import { getCustomer } from "@/lib/account";
 import { getAdmin } from "@/lib/auth";
 import { categoryLabel, getActiveProduct } from "@/lib/catalog";
 import { getProductConversation } from "@/lib/feedback";
+import { offerLabel, offersForProducts, productDemand } from "@/lib/offer";
+import { wishlistHas } from "@/lib/wishlist";
 import { formatPrice } from "@/lib/format";
 import { absoluteUrl } from "@/lib/site";
 
@@ -59,10 +61,13 @@ export default async function ProductPage({ params }: ProductPageProps) {
   }
 
   const { product, related } = page;
-  const conversation = await getProductConversation(
-    product.id,
-    customer?.id ?? null,
-  );
+  const [conversation, offers, demand, saved] = await Promise.all([
+    getProductConversation(product.id, customer?.id ?? null),
+    offersForProducts([product.id]),
+    productDemand(product.id),
+    wishlistHas(product.id),
+  ]);
+  const offer = offers.get(product.id) ?? null;
   const compare =
     product.compareAtPrice !== null && product.compareAtPrice > product.price
       ? product.compareAtPrice
@@ -187,15 +192,20 @@ export default async function ProductPage({ params }: ProductPageProps) {
                 </span>
               ) : null}
             </p>
-            {product.summary ? (
-              <p className="mt-6 max-w-md text-lg leading-8 text-espresso/80">
-                {product.summary}
+            {offer ? (
+              <p className="mt-6 inline-flex rounded-full bg-cream px-4 py-2 text-sm text-espresso">
+                {offerLabel(offer)}
               </p>
             ) : null}
+            <p className="mt-4 text-sm text-muted">
+              {demand.carts} kişinin sepetinde · {demand.wishlists} kişinin
+              istek listesinde
+            </p>
             <AddToCart
               slug={product.slug}
               stock={product.stock}
               price={product.price}
+              saved={saved}
             />
           </div>
         </div>

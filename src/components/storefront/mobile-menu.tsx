@@ -91,6 +91,9 @@ export function MobileMenu({ categories, open, onClose }: MobileMenuProps) {
           <Link href="/sepet" onClick={onClose} className="py-3">
             Sepet
           </Link>
+          <Link href="/istek-listesi" onClick={onClose} className="py-3">
+            İstek listesi
+          </Link>
         </div>
       </div>
     </div>,

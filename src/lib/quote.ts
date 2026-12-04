@@ -3,6 +3,7 @@ export type QuoteLine = {
   quantity: number;
   stock: number;
   active: boolean;
+  offer?: { minQuantity: number; percent: number } | null;
 };
 
 export type QuoteCoupon = {
@@ -31,17 +32,38 @@ export type PricedLine = {
   index: number;
   quantity: number;
   lineKurus: number;
+  offerDiscountKurus: number;
   available: boolean;
 };
 
 export type QuoteResult = {
   lines: PricedLine[];
   subtotalKurus: number;
+  offerDiscountKurus: number;
+  couponDiscountKurus: number;
   discountKurus: number;
   shippingKurus: number;
   totalKurus: number;
   couponMessage: string | null;
 };
+
+function lineOfferDiscount(line: QuoteLine, quantity: number, lineKurus: number) {
+  const offer = line.offer;
+  if (!offer || quantity < 1 || lineKurus <= 0) {
+    return 0;
+  }
+  const { minQuantity, percent } = offer;
+  if (!Number.isInteger(minQuantity) || minQuantity < 2 || minQuantity > 99) {
+    return 0;
+  }
+  if (!Number.isInteger(percent) || percent < 1 || percent > 90) {
+    return 0;
+  }
+  if (quantity < minQuantity) {
+    return 0;
+  }
+  return Math.min(lineKurus, Math.round((lineKurus * percent) / 100));
+}
 
 function clampQuantity(line: QuoteLine) {
   if (!line.active || line.stock <= 0 || line.unitKurus < 0) {
@@ -91,10 +113,12 @@ function couponMessage(coupon: QuoteCoupon, subtotalKurus: number, now: Date) {
 export function quoteCart(input: QuoteInput): QuoteResult {
   const lines = input.lines.map((line, index) => {
     const quantity = clampQuantity(line);
+    const lineKurus = quantity * line.unitKurus;
     return {
       index,
       quantity,
-      lineKurus: quantity * line.unitKurus,
+      lineKurus,
+      offerDiscountKurus: lineOfferDiscount(line, quantity, lineKurus),
       available: quantity > 0,
     };
   });
@@ -102,21 +126,36 @@ export function quoteCart(input: QuoteInput): QuoteResult {
     (sum, line) => sum + (line.available ? line.lineKurus : 0),
     0,
   );
+  const offerDiscountKurus = Math.min(
+    subtotalKurus,
+    lines.reduce(
+      (sum, line) => sum + (line.available ? line.offerDiscountKurus : 0),
+      0,
+    ),
+  );
+  const afterOffer = subtotalKurus - offerDiscountKurus;
 
-  let discountKurus = 0;
+  let couponDiscountKurus = 0;
   let message: string | null = null;
   if (input.coupon) {
-    message = couponMessage(input.coupon, subtotalKurus, input.now);
-    if (!message && subtotalKurus > 0) {
+    message = couponMessage(input.coupon, afterOffer, input.now);
+    if (!message && afterOffer > 0) {
       if (input.coupon.type === "PERCENT") {
-        discountKurus = Math.round((subtotalKurus * input.coupon.amount) / 100);
+        couponDiscountKurus = Math.round((afterOffer * input.coupon.amount) / 100);
       } else {
-        discountKurus = Math.min(input.coupon.amount, subtotalKurus);
+        couponDiscountKurus = Math.min(input.coupon.amount, afterOffer);
       }
-      discountKurus = Math.min(Math.max(discountKurus, 0), subtotalKurus);
+      couponDiscountKurus = Math.min(
+        Math.max(couponDiscountKurus, 0),
+        afterOffer,
+      );
     }
   }
 
+  const discountKurus = Math.min(
+    subtotalKurus,
+    offerDiscountKurus + couponDiscountKurus,
+  );
   const afterDiscount = subtotalKurus - discountKurus;
   const free =
     input.freeShippingLimitKurus !== null &&
@@ -128,6 +167,8 @@ export function quoteCart(input: QuoteInput): QuoteResult {
   return {
     lines,
     subtotalKurus,
+    offerDiscountKurus,
+    couponDiscountKurus,
     discountKurus,
     shippingKurus,
     totalKurus,

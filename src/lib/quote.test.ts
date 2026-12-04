@@ -106,6 +106,59 @@ describe("sepet hesabı", () => {
     assert.equal(result.totalKurus, 90_000);
   });
 
+  it("adet dolunca teklif indirimini satıra uygular", () => {
+    const result = price({
+      lines: [
+        line({
+          unitKurus: 10_000,
+          quantity: 2,
+          stock: 4,
+          offer: { minQuantity: 2, percent: 50 },
+        }),
+      ],
+      shippingFeeKurus: 0,
+      freeShippingLimitKurus: null,
+    });
+    assert.equal(result.offerDiscountKurus, 10_000);
+    assert.equal(result.discountKurus, 10_000);
+    assert.equal(result.totalKurus, 10_000);
+  });
+
+  it("adet yetmezse teklifi uygulamaz", () => {
+    const result = price({
+      lines: [
+        line({
+          quantity: 1,
+          offer: { minQuantity: 2, percent: 50 },
+        }),
+      ],
+      shippingFeeKurus: 0,
+      freeShippingLimitKurus: null,
+    });
+    assert.equal(result.offerDiscountKurus, 0);
+    assert.equal(result.totalKurus, 189_000);
+  });
+
+  it("kuponu tekliften sonraki tutara uygular", () => {
+    const result = price({
+      lines: [
+        line({
+          unitKurus: 10_000,
+          quantity: 2,
+          stock: 4,
+          offer: { minQuantity: 2, percent: 50 },
+        }),
+      ],
+      coupon: coupon({ amount: 10 }),
+      shippingFeeKurus: 0,
+      freeShippingLimitKurus: null,
+    });
+    assert.equal(result.offerDiscountKurus, 10_000);
+    assert.equal(result.couponDiscountKurus, 1_000);
+    assert.equal(result.discountKurus, 11_000);
+    assert.equal(result.totalKurus, 9_000);
+  });
+
   it("limitin altında kargo ücretini ekler", () => {
     const result = price({
       lines: [line({ unitKurus: 50_000 })],
