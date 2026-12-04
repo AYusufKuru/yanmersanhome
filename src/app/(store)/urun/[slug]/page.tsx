@@ -188,14 +188,16 @@ export default async function ProductPage({ params }: ProductPageProps) {
         name={product.name}
         value={product.price}
       />
-      <div className="grid grid-cols-[minmax(0,1.08fr)_minmax(0,0.92fr)] items-start gap-3 lg:grid-cols-[minmax(0,1fr)_minmax(22rem,1fr)] lg:gap-12">
-        <ProductGallery
-          images={product.images}
-          name={product.name}
-          wishlist={
-            <WishlistButton slug={product.slug} saved={saved} variant="overlay" />
-          }
-        />
+      <div className="grid grid-cols-[minmax(0,1.45fr)_minmax(0,0.7fr)] items-start gap-3 lg:grid-cols-[minmax(0,1fr)_minmax(22rem,1fr)] lg:gap-12">
+        <div className="lg:row-span-2">
+          <ProductGallery
+            images={product.images}
+            name={product.name}
+            wishlist={
+              <WishlistButton slug={product.slug} saved={saved} variant="overlay" />
+            }
+          />
+        </div>
         <div>
           {product.featured ? (
             <p className="inline-flex items-center gap-1 rounded-full bg-[#c6a15a] px-2 py-0.5 text-[10px] font-medium text-white lg:px-2.5 lg:py-1 lg:text-[11px]">
@@ -209,21 +211,23 @@ export default async function ProductPage({ params }: ProductPageProps) {
           <h1 className="mt-1 text-[15px] leading-tight font-bold tracking-tight text-[#3f2e27] lg:mt-2 lg:text-[1.65rem]">
             {product.name}
           </h1>
-          {highlights.length > 0 ? (
-            <ul className="mt-2 space-y-1">
-              {highlights.map((line) => (
-                <li
-                  key={line}
-                  className="flex items-start gap-1 text-[11px] leading-snug text-[#3f2e27] lg:gap-1.5 lg:text-sm"
-                >
-                  <span className="text-[#2f9d4a]" aria-hidden>
-                    ✓
-                  </span>
-                  {line}
-                </li>
-              ))}
-            </ul>
-          ) : null}
+          <div className="hidden lg:block">
+            {highlights.length > 0 ? (
+              <ul className="mt-2 space-y-1">
+                {highlights.map((line) => (
+                  <li
+                    key={line}
+                    className="flex items-start gap-1.5 text-sm text-[#3f2e27]"
+                  >
+                    <span className="text-[#2f9d4a]" aria-hidden>
+                      ✓
+                    </span>
+                    {line}
+                  </li>
+                ))}
+              </ul>
+            ) : null}
+          </div>
           <p className="mt-1.5 flex flex-wrap items-center gap-1.5 text-[11px] text-[#3f2e27] lg:mt-2 lg:gap-2 lg:text-sm">
             <StarRow
               value={score ? (product.ratingAverage ?? 0) : 0}
@@ -265,6 +269,23 @@ export default async function ProductPage({ params }: ProductPageProps) {
             <p className="mt-3 inline-flex rounded-full bg-cream px-3 py-1.5 text-sm text-espresso">
               {offerLabel(offer)}
             </p>
+          ) : null}
+        </div>
+        <div className="col-span-2 lg:col-span-1">
+          {highlights.length > 0 ? (
+            <ul className="mb-3 space-y-1 lg:hidden">
+              {highlights.map((line) => (
+                <li
+                  key={line}
+                  className="flex items-start gap-1 text-[11px] leading-snug text-[#3f2e27]"
+                >
+                  <span className="text-[#2f9d4a]" aria-hidden>
+                    ✓
+                  </span>
+                  {line}
+                </li>
+              ))}
+            </ul>
           ) : null}
           <SizePicker sizes={sizes} formId={`satin-al-${product.slug}`} />
           <AddToCart

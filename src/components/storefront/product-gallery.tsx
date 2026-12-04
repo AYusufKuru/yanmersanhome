@@ -91,7 +91,7 @@ export function ProductGallery({
                   aria-pressed={selected}
                   aria-label={`${name}, görsel ${frame + 1}`}
                   onClick={() => setIndex(frame)}
-                  className={`h-11 w-11 overflow-hidden rounded-lg bg-[#f3ece3] lg:h-[4.5rem] lg:w-[4.5rem] lg:rounded-xl ${
+                  className={`h-14 w-14 overflow-hidden rounded-lg bg-[#f3ece3] lg:h-[4.5rem] lg:w-[4.5rem] lg:rounded-xl ${
                     selected ? "ring-2 ring-espresso ring-offset-2" : ""
                   }`}
                 >
