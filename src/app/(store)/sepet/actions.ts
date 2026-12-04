@@ -9,7 +9,7 @@ import {
   setProductQuantity,
 } from "@/lib/cart";
 
-export type CartFormState = { error?: string };
+export type CartFormState = { error?: string; added?: boolean };
 
 export async function addToCart(
   _state: CartFormState,
@@ -17,22 +17,29 @@ export async function addToCart(
 ): Promise<CartFormState> {
   const slug = String(formData.get("slug") ?? "");
   const quantity = Number(formData.get("quantity"));
-  const result = await addProduct(slug, quantity);
+  const sizeId = String(formData.get("sizeId") ?? "").trim();
+  const intent = String(formData.get("intent") ?? "cart");
+  const result = await addProduct(slug, quantity, sizeId || null);
   if (result.error) {
     return { error: result.error };
   }
-  redirect("/sepet");
+  if (intent === "buy") {
+    redirect("/odeme");
+  }
+  return { added: true };
 }
 
 export async function updateCartQuantity(formData: FormData) {
   const productId = String(formData.get("productId") ?? "");
   const quantity = Number(formData.get("quantity"));
-  await setProductQuantity(productId, quantity);
+  const sizeLabel = String(formData.get("sizeLabel") ?? "");
+  await setProductQuantity(productId, quantity, sizeLabel);
 }
 
 export async function removeFromCart(formData: FormData) {
   const productId = String(formData.get("productId") ?? "");
-  await removeProduct(productId);
+  const sizeLabel = String(formData.get("sizeLabel") ?? "");
+  await removeProduct(productId, sizeLabel);
 }
 
 export async function submitCoupon(

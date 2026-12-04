@@ -17,6 +17,30 @@ export type FormState = { error?: string };
 
 const imageLimit = 8;
 
+function readSizes(
+  value: FormDataEntryValue | null,
+): { error: string } | { labels: string[] } {
+  const labels = String(value ?? "")
+    .split("\n")
+    .map((line) => line.trim())
+    .filter(Boolean);
+  if (labels.length > 12) {
+    return { error: "En fazla 12 ölçü eklenebilir." };
+  }
+  if (labels.some((label) => label.length > 40)) {
+    return { error: "Ölçü en fazla 40 karakter olabilir." };
+  }
+  const seen = new Set<string>();
+  for (const label of labels) {
+    const key = label.toLocaleLowerCase("tr-TR");
+    if (seen.has(key)) {
+      return { error: "Aynı ölçü iki kez yazılamaz." };
+    }
+    seen.add(key);
+  }
+  return { labels };
+}
+
 function readProduct(formData: FormData) {
   const parsed = productSchema.safeParse({
     name: formData.get("name"),
@@ -47,8 +71,12 @@ function readProduct(formData: FormData) {
   if (parsed.data.imagePath && !isLocalImagePath(parsed.data.imagePath)) {
     return { error: "Görsel yolu /catalog veya /uploads ile başlamalı." };
   }
+  const sizes = readSizes(formData.get("sizes"));
+  if ("error" in sizes) {
+    return { error: sizes.error };
+  }
 
-  return { data: { ...parsed.data, slug } };
+  return { data: { ...parsed.data, slug, sizes: sizes.labels } };
 }
 
 async function newImages(
@@ -154,6 +182,12 @@ export async function createProduct(
             sortOrder: index,
           })),
         },
+        sizes: {
+          create: parsed.data.sizes.map((label, sortOrder) => ({
+            label,
+            sortOrder,
+          })),
+        },
       },
     });
   } catch (error) {
@@ -232,6 +266,13 @@ export async function updateProduct(
           create: uploaded.images.map((image, index) => ({
             ...image,
             sortOrder: kept.length + index,
+          })),
+        },
+        sizes: {
+          deleteMany: {},
+          create: parsed.data.sizes.map((label, sortOrder) => ({
+            label,
+            sortOrder,
           })),
         },
       },

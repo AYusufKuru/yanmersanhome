@@ -81,6 +81,15 @@ body {
   z-index: 40;
 }
 
+.store-surface.product-page {
+  background-color: #f7f4ef;
+}
+
+.store-surface.product-page::before {
+  background: #f7f4ef;
+  background-image: none;
+}
+
 .surface-panel,
 .legal-panel {
   background: rgb(255 252 248 / 0.98);

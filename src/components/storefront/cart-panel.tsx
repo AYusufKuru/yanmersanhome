@@ -14,10 +14,12 @@ import { formatPrice } from "@/lib/format";
 
 function QuantityForm({
   productId,
+  sizeLabel,
   quantity,
   stock,
 }: {
   productId: string;
+  sizeLabel: string;
   quantity: number;
   stock: number;
 }) {
@@ -25,6 +27,7 @@ function QuantityForm({
     <div className="inline-flex items-center rounded-full bg-background">
       <form action={updateCartQuantity}>
         <input type="hidden" name="productId" value={productId} />
+        <input type="hidden" name="sizeLabel" value={sizeLabel} />
         <input type="hidden" name="quantity" value={quantity - 1} />
         <button
           type="submit"
@@ -39,6 +42,7 @@ function QuantityForm({
       </span>
       <form action={updateCartQuantity}>
         <input type="hidden" name="productId" value={productId} />
+        <input type="hidden" name="sizeLabel" value={sizeLabel} />
         <input type="hidden" name="quantity" value={quantity + 1} />
         <button
           type="submit"
@@ -82,15 +86,20 @@ function LineItem({ line }: { line: CartViewLine }) {
             {formatPrice(line.lineTotal)}
           </p>
         </div>
-        <p className="mt-1 text-sm text-muted">{formatPrice(line.unitPrice)}</p>
+        <p className="mt-1 text-sm text-muted">
+          {line.sizeLabel ? `${line.sizeLabel} · ` : ""}
+          {formatPrice(line.unitPrice)}
+        </p>
         <div className="mt-auto flex items-center justify-between gap-3 pt-4">
           <QuantityForm
             productId={line.productId}
+            sizeLabel={line.sizeLabel}
             quantity={line.quantity}
             stock={line.stock}
           />
           <form action={removeFromCart}>
             <input type="hidden" name="productId" value={line.productId} />
+            <input type="hidden" name="sizeLabel" value={line.sizeLabel} />
             <button
               type="submit"
               className="h-10 text-sm text-muted hover:text-espresso"
@@ -239,19 +248,23 @@ export function CartPanel({
     <div className="rounded-3xl bg-card px-4 sm:px-6">
       <ul className="divide-y divide-line">
         {available.map((line) => (
-          <LineItem key={line.productId} line={line} />
+          <LineItem key={`${line.productId}-${line.sizeLabel}`} line={line} />
         ))}
       </ul>
       {unavailable.length > 0 ? (
         <ul className="border-t border-line">
           {unavailable.map((line) => (
-            <li key={line.productId} className="py-5">
-              <p className="font-display text-lg text-espresso">{line.name}</p>
+            <li key={`${line.productId}-${line.sizeLabel}`} className="py-5">
+              <p className="font-display text-lg text-espresso">
+                {line.name}
+                {line.sizeLabel ? ` · ${line.sizeLabel}` : ""}
+              </p>
               <p className="mt-1 text-sm text-muted">
                 Bu parça artık yayında değil veya stokta yok.
               </p>
               <form action={removeFromCart}>
                 <input type="hidden" name="productId" value={line.productId} />
+                <input type="hidden" name="sizeLabel" value={line.sizeLabel} />
                 <button
                   type="submit"
                   className="mt-2 h-10 text-sm text-muted hover:text-espresso"

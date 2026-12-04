@@ -1,88 +1,102 @@
 "use client";
 
-import { useActionState } from "react";
+import { useActionState, useEffect, useState } from "react";
 import { addToCart } from "@/app/(store)/sepet/actions";
 import { WishlistButton } from "@/components/storefront/wishlist-button";
 import { track } from "@/lib/analytics";
-import { formatPrice } from "@/lib/format";
 
 export function AddToCart({
   slug,
   stock,
   price,
   saved,
+  formId,
 }: {
   slug: string;
   stock: number;
   price: number;
   saved: boolean;
+  formId: string;
 }) {
   const [state, action, pending] = useActionState(addToCart, {});
+  const [quantity, setQuantity] = useState(1);
   const outOfStock = stock < 1;
   const disabled = outOfStock || pending;
+  const max = Math.max(stock, 1);
+
+  useEffect(() => {
+    if (state.added) {
+      window.dispatchEvent(new Event("yanmersan:open-cart"));
+    }
+  }, [state]);
 
   return (
-    <div className="fixed inset-x-0 bottom-0 z-30 border-t border-line bg-background/95 px-4 pt-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] lg:static lg:z-auto lg:mt-8 lg:border-0 lg:bg-transparent lg:px-0 lg:pt-0 lg:pb-0">
-      <div className="mx-auto flex max-w-7xl items-center gap-3 lg:mx-0 lg:max-w-md">
-        <form
-          action={action}
-          onSubmit={(event) => {
-            const quantity = Number(
-              new FormData(event.currentTarget).get("quantity"),
-            );
-            track("AddToCart", {
-              content_ids: [slug],
-              value:
-                price *
-                (Number.isFinite(quantity) && quantity > 0 ? quantity : 1),
-              currency: "TRY",
-            });
-          }}
-          className="flex min-w-0 flex-1 items-center gap-3"
-        >
-          <input type="hidden" name="slug" value={slug} />
-          <p
-            className={`font-sans text-base lg:hidden ${
-              outOfStock ? "text-espresso/40" : "text-espresso"
-            }`}
-          >
-            {outOfStock ? "Stokta yok" : formatPrice(price)}
-          </p>
-          {outOfStock ? null : (
-            <>
-              <label className="sr-only" htmlFor={`adet-${slug}`}>
-                Adet
-              </label>
-              <input
-                id={`adet-${slug}`}
-                name="quantity"
-                type="number"
-                min={1}
-                max={Math.max(stock, 1)}
-                defaultValue={1}
-                className="h-12 w-16 rounded-full border border-line bg-card text-center text-base text-espresso outline-none"
-              />
-            </>
-          )}
+    <div className="mt-4">
+      <form
+        id={formId}
+        action={action}
+        onSubmit={() => {
+          track("AddToCart", {
+            content_ids: [slug],
+            value: price * quantity,
+            currency: "TRY",
+          });
+        }}
+        className="grid gap-2.5"
+      >
+        <input type="hidden" name="slug" value={slug} />
+        <input type="hidden" name="quantity" value={quantity} />
+        <div className="flex items-center gap-2">
+          <div className="inline-flex h-12 shrink-0 items-center rounded-full border border-line bg-white">
+            <button
+              type="button"
+              aria-label="Adedi azalt"
+              disabled={outOfStock || quantity <= 1}
+              onClick={() => setQuantity((value) => Math.max(1, value - 1))}
+              className="grid h-12 w-10 place-items-center rounded-full text-lg text-espresso disabled:opacity-40"
+            >
+              −
+            </button>
+            <span className="min-w-5 text-center text-sm text-espresso">
+              {quantity}
+            </span>
+            <button
+              type="button"
+              aria-label="Adedi artır"
+              disabled={outOfStock || quantity >= max}
+              onClick={() =>
+                setQuantity((value) => Math.min(max, value + 1))
+              }
+              className="grid h-12 w-10 place-items-center rounded-full text-lg text-espresso disabled:opacity-40"
+            >
+              +
+            </button>
+          </div>
           <button
             type="submit"
+            name="intent"
+            value="cart"
             disabled={disabled}
-            className="inline-flex h-12 flex-1 items-center justify-center rounded-full bg-coffee px-5 text-sm text-background disabled:opacity-60"
+            className="inline-flex h-12 flex-1 items-center justify-center rounded-full bg-[#3d2b22] px-4 text-xs font-semibold tracking-[0.14em] text-white disabled:opacity-60"
           >
-            {outOfStock
-              ? "Gelince haber ver"
-              : pending
-                ? "Ekleniyor"
-                : "Sepete ekle"}
+            {outOfStock ? "STOKTA YOK" : pending ? "EKLENİYOR" : "SEPETE EKLE"}
           </button>
-        </form>
-        <WishlistButton slug={slug} saved={saved} />
+        </div>
+        <button
+          type="submit"
+          name="intent"
+          value="buy"
+          disabled={disabled}
+          className="inline-flex h-12 items-center justify-center rounded-full border border-[#3d2b22] bg-white text-xs font-semibold tracking-[0.14em] text-[#3d2b22] disabled:opacity-60"
+        >
+          HEMEN AL
+        </button>
+      </form>
+      <div className="mt-3 flex justify-end">
+        <WishlistButton slug={slug} saved={saved} variant="text" />
       </div>
       {state.error ? (
-        <p
-          role="alert"
-          className="mx-auto mt-2 max-w-7xl text-sm text-danger lg:mx-0"
-        >
+        <p role="alert" className="mt-2 text-sm text-danger">
           {state.error}
         </p>
       ) : null}

@@ -38,6 +38,22 @@ export async function offersForProducts(productIds: string[]) {
   return map;
 }
 
+export async function recentBuyers(productId: string) {
+  const since = new Date(Date.now() - 24 * 60 * 60 * 1000);
+  const rows = await prisma.orderItem.findMany({
+    where: {
+      productId,
+      order: {
+        createdAt: { gte: since },
+        status: { in: ["PAID", "PREPARING", "SHIPPED", "DELIVERED"] },
+      },
+    },
+    distinct: ["orderId"],
+    select: { orderId: true },
+  });
+  return rows.length;
+}
+
 export async function productDemand(productId: string) {
   const [carts, wishlists] = await Promise.all([
     prisma.cartItem.count({

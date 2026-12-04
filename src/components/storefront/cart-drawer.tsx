@@ -138,12 +138,20 @@ export function CartDrawer({ cart }: { cart: CartView }) {
 
   const onProduct = pathname.startsWith("/urun/");
   const onCartPage = pathname === "/sepet";
+
+  useEffect(() => {
+    function openCart() {
+      setOpen(true);
+    }
+    window.addEventListener("yanmersan:open-cart", openCart);
+    return () => window.removeEventListener("yanmersan:open-cart", openCart);
+  }, []);
   const place = lifted
     ? "bottom-48 sm:bottom-28"
     : onProduct
       ? "bottom-24 lg:bottom-6"
       : "bottom-[max(1.25rem,env(safe-area-inset-bottom))] lg:bottom-6";
-  const shown = visible && !open && !onCartPage;
+  const shown = visible && !open && !onCartPage && !onProduct;
 
   return (
     <>

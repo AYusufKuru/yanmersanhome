@@ -86,6 +86,7 @@ async function createOrder(
           select: {
             quantity: true,
             productId: true,
+            sizeLabel: true,
           },
         },
         coupon: {
@@ -260,6 +261,7 @@ async function createOrder(
             return {
               productId: product.id,
               productName: product.name,
+              sizeLabel: item.sizeLabel,
               sku: product.sku,
               unitPrice: money(toKurus(product.price)),
               quantity: priced?.quantity ?? item.quantity,

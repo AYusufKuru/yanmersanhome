@@ -1,18 +1,43 @@
 "use client";
 
-import { useActionState } from "react";
+import { useActionState, useEffect, useState } from "react";
 import { toggleSaved } from "@/app/(store)/istek-listesi/actions";
 import { HeartIcon } from "@/components/storefront/icons";
 
 export function WishlistButton({
   slug,
   saved,
+  variant = "icon",
 }: {
   slug: string;
   saved: boolean;
+  variant?: "icon" | "overlay" | "text";
 }) {
   const [state, action, pending] = useActionState(toggleSaved, { saved });
-  const on = state.saved;
+  const [override, setOverride] = useState<boolean | null>(null);
+  const on = override ?? state.saved;
+
+  useEffect(() => {
+    function sync(event: Event) {
+      const detail = (
+        event as CustomEvent<{ slug: string; saved: boolean }>
+      ).detail;
+      if (detail?.slug === slug) {
+        setOverride(detail.saved);
+      }
+    }
+    window.addEventListener("yanmersan:wishlist", sync);
+    return () => window.removeEventListener("yanmersan:wishlist", sync);
+  }, [slug]);
+
+  useEffect(() => {
+    window.dispatchEvent(
+      new CustomEvent("yanmersan:wishlist", {
+        detail: { slug, saved: state.saved },
+      }),
+    );
+  }, [slug, state.saved]);
+  const label = on ? "Favorilerde" : "Favorilere Ekle";
 
   return (
     <form action={action}>
@@ -22,11 +47,23 @@ export function WishlistButton({
         disabled={pending}
         aria-pressed={on}
         aria-label={on ? "İstek listesinden çıkar" : "İstek listesine ekle"}
-        className={`grid h-12 w-12 shrink-0 place-items-center rounded-full border border-line bg-card disabled:opacity-60 ${
-          on ? "text-coffee" : "text-espresso"
-        }`}
+        className={
+          variant === "text"
+            ? "inline-flex items-center gap-1.5 text-sm text-espresso disabled:opacity-60"
+            : variant === "overlay"
+              ? `grid h-9 w-9 place-items-center rounded-full bg-white/90 shadow-sm disabled:opacity-60 ${
+                  on ? "text-coffee" : "text-espresso"
+                }`
+              : `grid h-12 w-12 shrink-0 place-items-center rounded-full border border-line bg-card disabled:opacity-60 ${
+                  on ? "text-coffee" : "text-espresso"
+                }`
+        }
       >
-        <HeartIcon className="h-5 w-5" filled={on} />
+        <HeartIcon
+          className={variant === "text" ? "h-4 w-4" : "h-5 w-5"}
+          filled={on}
+        />
+        {variant === "text" ? label : null}
       </button>
       {state.error ? (
         <p role="alert" className="sr-only">

@@ -1,20 +1,26 @@
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { AddToCart } from "@/components/storefront/add-to-cart";
-import { BackButton } from "@/components/storefront/back-button";
 import { ProductGallery } from "@/components/storefront/product-gallery";
+import { ProductNotes } from "@/components/storefront/product-notes";
+import { ProductSurface } from "@/components/storefront/product-surface";
+import { WishlistButton } from "@/components/storefront/wishlist-button";
 import { JsonLd } from "@/components/storefront/json-ld";
-import { ProductFeedback } from "@/components/storefront/product-feedback";
+import {
+  ProductFeedback,
+  type ProductFact,
+} from "@/components/storefront/product-feedback";
 import { ProductGrid } from "@/components/storefront/product-grid";
-import { RatingSummary } from "@/components/storefront/rating-summary";
+import { StarRow } from "@/components/storefront/rating-summary";
+import { SizePicker } from "@/components/storefront/size-picker";
 import { ViewContent } from "@/components/storefront/track-events";
 import { getCustomer } from "@/lib/account";
 import { getAdmin } from "@/lib/auth";
 import { categoryLabel, getActiveProduct } from "@/lib/catalog";
-import { getProductConversation } from "@/lib/feedback";
-import { offerLabel, offersForProducts, productDemand } from "@/lib/offer";
+import { getProductConversation, ratingCounts } from "@/lib/feedback";
+import { offerLabel, offersForProducts, recentBuyers } from "@/lib/offer";
 import { wishlistHas } from "@/lib/wishlist";
-import { formatPrice } from "@/lib/format";
+import { formatLira } from "@/lib/format";
 import { absoluteUrl } from "@/lib/site";
 
 type ProductPageProps = {
@@ -60,19 +66,20 @@ export default async function ProductPage({ params }: ProductPageProps) {
     notFound();
   }
 
-  const { product, related } = page;
-  const [conversation, offers, demand, saved] = await Promise.all([
+  const { product, related, sizes } = page;
+  const [conversation, offers, buyers, saved, counts] = await Promise.all([
     getProductConversation(product.id, customer?.id ?? null),
     offersForProducts([product.id]),
-    productDemand(product.id),
+    recentBuyers(product.id),
     wishlistHas(product.id),
+    ratingCounts(product.id),
   ]);
   const offer = offers.get(product.id) ?? null;
   const compare =
     product.compareAtPrice !== null && product.compareAtPrice > product.price
       ? product.compareAtPrice
       : null;
-  const facts = [
+  const facts: ProductFact[] = [
     ...product.details
       .split("\n")
       .map((line) => line.trim())
@@ -91,11 +98,33 @@ export default async function ProductPage({ params }: ProductPageProps) {
     { label: "Bölüm", value: categoryLabel(product.categoryName) },
     { label: "Stok kodu", value: product.sku },
   ];
+  const measurePattern =
+    /ölçü|boyut|ebat|çap|yükseklik|genişlik|kalınlık|(?:^|\s)en(?:\s|:|$)|(?:^|\s)boy(?:\s|:|$)/i;
+  const measures = facts.filter(
+    (fact) => measurePattern.test(fact.label) || measurePattern.test(fact.value),
+  );
+  const features = facts.filter((fact) => !measures.includes(fact));
+  const highlights = product.summary
+    .split(/\n|•/)
+    .map((line) => line.trim())
+    .filter(Boolean);
+  const discount =
+    compare !== null
+      ? Math.round((1 - product.price / compare) * 100)
+      : 0;
+  const score =
+    product.ratingAverage !== null && product.reviewCount > 0
+      ? product.ratingAverage.toLocaleString("tr-TR", {
+          minimumFractionDigits: 1,
+          maximumFractionDigits: 1,
+        })
+      : null;
   const pageUrl = absoluteUrl(`/urun/${product.slug}`);
   const description = product.summary || product.description || product.name;
 
   return (
-    <article className="mx-auto max-w-7xl px-4 py-8 pb-28 sm:px-6 sm:py-12 lg:pb-12">
+    <article className="mx-auto max-w-6xl px-4 py-6 sm:px-6 sm:py-8">
+      <ProductSurface />
       <JsonLd
         data={{
           "@context": "https://schema.org",
@@ -159,61 +188,171 @@ export default async function ProductPage({ params }: ProductPageProps) {
         name={product.name}
         value={product.price}
       />
-      <div className="surface-panel rounded-[2rem] p-6 sm:p-8 lg:p-10">
-        <BackButton fallback={`/kategori/${product.categorySlug}`} />
-        <div className="mt-6 grid items-start gap-8 lg:grid-cols-2 lg:gap-14">
-          <ProductGallery images={product.images} name={product.name} />
-          <div>
-            <h1 className="font-display text-4xl leading-tight text-espresso sm:text-5xl">
+      <div className="grid items-start gap-8 lg:grid-cols-2 lg:gap-10">
+        <ProductGallery
+          images={product.images}
+          name={product.name}
+          wishlist={
+            <WishlistButton slug={product.slug} saved={saved} variant="overlay" />
+          }
+        />
+        <div>
+          {product.featured ? (
+            <p className="inline-flex items-center gap-1 rounded-full bg-[#c4a574] px-2.5 py-1 text-[11px] font-medium text-white">
+              <span aria-hidden>★</span> En Çok Satan
+            </p>
+          ) : null}
+          <div className="mt-2 flex items-start justify-between gap-3">
+            <h1 className="text-2xl font-semibold leading-tight text-espresso sm:text-[1.7rem]">
               {product.name}
             </h1>
-            <div className="mt-4">
-              <RatingSummary
-                ratingAverage={product.ratingAverage}
-                reviewCount={product.reviewCount}
-                questionCount={product.questionCount}
-                linked
-                size="md"
-              />
-            </div>
-            <p className="mt-5 flex flex-wrap items-baseline gap-x-3">
-              {product.stock > 0 ? (
-                <span className="font-display text-4xl font-medium text-espresso">
-                  {formatPrice(product.price)}
-                </span>
-              ) : (
-                <span className="font-display text-4xl text-espresso/40">
-                  Stokta yok
-                </span>
-              )}
-              {compare && product.stock > 0 ? (
-                <span className="text-base text-espresso/50 line-through">
-                  {formatPrice(compare)}
-                </span>
-              ) : null}
-            </p>
-            {offer ? (
-              <p className="mt-6 inline-flex rounded-full bg-cream px-4 py-2 text-sm text-espresso">
-                {offerLabel(offer)}
+            {buyers > 0 ? (
+              <p className="shrink-0 pt-1 text-xs text-espresso/80">
+                <span aria-hidden>🔥 </span>
+                Son 24 saatte {buyers} kişi aldı
               </p>
             ) : null}
-            <p className="mt-4 text-sm text-muted">
-              {demand.carts} kişinin sepetinde · {demand.wishlists} kişinin
-              istek listesinde
-            </p>
-            <AddToCart
-              slug={product.slug}
-              stock={product.stock}
-              price={product.price}
-              saved={saved}
-            />
           </div>
+          {highlights.length > 0 ? (
+            <ul className="mt-2 space-y-1">
+              {highlights.map((line) => (
+                <li
+                  key={line}
+                  className="flex items-start gap-1.5 text-sm text-espresso"
+                >
+                  <span className="text-success" aria-hidden>
+                    ✓
+                  </span>
+                  {line}
+                </li>
+              ))}
+            </ul>
+          ) : null}
+          <p className="mt-2 flex flex-wrap items-center gap-2 text-sm text-espresso">
+            <StarRow
+              value={score ? (product.ratingAverage ?? 0) : 0}
+              size="md"
+            />
+            {score ? (
+              <a href="#degerlendirmeler" className="hover:text-coffee">
+                {score} ({product.reviewCount} Değerlendirme)
+              </a>
+            ) : (
+              <a href="#degerlendirmeler" className="text-muted hover:text-espresso">
+                Henüz değerlendirme yok
+              </a>
+            )}
+          </p>
+          <p className="mt-3 flex flex-wrap items-center gap-2">
+            {product.stock > 0 ? (
+              <span className="text-3xl font-bold tracking-tight text-espresso">
+                {formatLira(product.price)}
+              </span>
+            ) : (
+              <span className="text-3xl font-bold text-espresso/40">
+                Stokta yok
+              </span>
+            )}
+            {compare && product.stock > 0 ? (
+              <span className="text-lg text-espresso/40 line-through">
+                {formatLira(compare)}
+              </span>
+            ) : null}
+            {discount > 0 && product.stock > 0 ? (
+              <span className="rounded-full bg-[#3d2b22] px-2 py-1 text-[11px] font-semibold text-white">
+                %{discount} İNDİRİM
+              </span>
+            ) : null}
+          </p>
+          {offer ? (
+            <p className="mt-3 inline-flex rounded-full bg-cream px-3 py-1.5 text-sm text-espresso">
+              {offerLabel(offer)}
+            </p>
+          ) : null}
+          <SizePicker sizes={sizes} formId={`satin-al-${product.slug}`} />
+          <AddToCart
+            slug={product.slug}
+            stock={product.stock}
+            price={product.price}
+            saved={saved}
+            formId={`satin-al-${product.slug}`}
+          />
+          <ul className="mt-5 grid grid-cols-3 gap-3 text-center text-[11px] leading-tight text-espresso">
+            <li className="flex flex-col items-center gap-1.5">
+              <svg viewBox="0 0 24 24" className="h-6 w-6" aria-hidden="true">
+                <path
+                  d="M4 8.2 12 4.5l8 3.7v8.2l-8 3.6-8-3.6z"
+                  fill="none"
+                  stroke="currentColor"
+                  strokeWidth="1.4"
+                />
+                <path
+                  d="m8.6 12.1 2.1 2.1 4.2-4.4"
+                  fill="none"
+                  stroke="currentColor"
+                  strokeWidth="1.4"
+                  strokeLinecap="round"
+                />
+              </svg>
+              Kırılmaya Karşı Garantili Paketleme
+            </li>
+            <li className="flex flex-col items-center gap-1.5">
+              <svg viewBox="0 0 24 24" className="h-6 w-6" aria-hidden="true">
+                <rect
+                  x="6"
+                  y="10"
+                  width="12"
+                  height="9"
+                  rx="1.5"
+                  fill="none"
+                  stroke="currentColor"
+                  strokeWidth="1.4"
+                />
+                <path
+                  d="M8.5 10V8a3.5 3.5 0 0 1 7 0v2"
+                  fill="none"
+                  stroke="currentColor"
+                  strokeWidth="1.4"
+                />
+              </svg>
+              256-Bit Güvenli Ödeme
+              {/* eslint-disable-next-line @next/next/no-img-element */}
+              <img
+                src="/payments/logo-band-colored.svg"
+                alt="Visa, Mastercard ve Troy"
+                className="h-4 w-auto"
+              />
+            </li>
+            <li className="flex flex-col items-center gap-1.5">
+              <svg viewBox="0 0 24 24" className="h-6 w-6" aria-hidden="true">
+                <path
+                  d="M12 4.5a7.5 7.5 0 1 1-4.6 13.4"
+                  fill="none"
+                  stroke="currentColor"
+                  strokeWidth="1.4"
+                  strokeLinecap="round"
+                />
+                <path
+                  d="M7 12.5 4.5 15 7 17.5"
+                  fill="none"
+                  stroke="currentColor"
+                  strokeWidth="1.4"
+                  strokeLinecap="round"
+                  strokeLinejoin="round"
+                />
+              </svg>
+              14 Gün Koşulsuz İade
+            </li>
+          </ul>
+          <ProductNotes
+            measures={measures}
+            features={features}
+            description={product.description}
+          />
         </div>
       </div>
       <ProductFeedback
         slug={product.slug}
-        description={product.description}
-        facts={facts}
         signedIn={customer !== null}
         isAdmin={admin !== null}
         ownReview={conversation.ownReview}
@@ -221,11 +360,13 @@ export default async function ProductPage({ params }: ProductPageProps) {
         questions={conversation.questions}
         reviewCount={product.reviewCount}
         questionCount={product.questionCount}
+        ratingAverage={product.ratingAverage}
+        counts={counts}
       />
       {related.length > 0 ? (
-        <section className="surface-panel mt-8 rounded-[2rem] px-6 py-10 sm:px-10 sm:py-14">
-          <h2 className="font-display text-3xl text-espresso">Aynı bölümden</h2>
-          <div className="mt-10">
+        <section className="mt-14 border-t border-line pt-10">
+          <h2 className="text-2xl font-semibold text-espresso">Aynı bölümden</h2>
+          <div className="mt-8">
             <ProductGrid products={related} />
           </div>
         </section>

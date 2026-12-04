@@ -5,6 +5,7 @@ export type CartViewLine = {
   image: string | null;
   imageAlt: string;
   unitPrice: number;
+  sizeLabel: string;
   quantity: number;
   lineTotal: number;
   stock: number;

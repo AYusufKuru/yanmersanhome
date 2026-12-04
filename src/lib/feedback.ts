@@ -14,6 +14,27 @@ export const emptyFeedback: ProductFeedback = {
 
 const listCap = 40;
 
+export type RatingCounts = Record<1 | 2 | 3 | 4 | 5, number>;
+
+export function emptyRatingCounts(): RatingCounts {
+  return { 1: 0, 2: 0, 3: 0, 4: 0, 5: 0 };
+}
+
+export async function ratingCounts(productId: string) {
+  const rows = await prisma.review.groupBy({
+    by: ["rating"],
+    where: { productId },
+    _count: { _all: true },
+  });
+  const counts = emptyRatingCounts();
+  for (const row of rows) {
+    if (row.rating >= 1 && row.rating <= 5) {
+      counts[row.rating as 1 | 2 | 3 | 4 | 5] = row._count._all;
+    }
+  }
+  return counts;
+}
+
 export async function feedbackStats(productIds: string[]) {
   const stats = new Map<string, ProductFeedback>();
   if (productIds.length === 0) {

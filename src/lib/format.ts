@@ -18,6 +18,15 @@ export function formatDate(value: Date) {
   }).format(value);
 }
 
+export function formatLira(value: number) {
+  const whole = Math.abs(value - Math.round(value)) < 0.001;
+  const formatted = new Intl.NumberFormat("tr-TR", {
+    minimumFractionDigits: whole ? 0 : 2,
+    maximumFractionDigits: whole ? 0 : 2,
+  }).format(value);
+  return `${formatted} TL`;
+}
+
 export function formatPrice(value: number) {
   const whole = Math.abs(value - Math.round(value)) < 0.001;
   return new Intl.NumberFormat("tr-TR", {

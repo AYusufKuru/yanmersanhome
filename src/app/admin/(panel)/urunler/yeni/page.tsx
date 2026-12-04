@@ -36,6 +36,7 @@ export default async function NewProductPage() {
           summary: "",
           description: "",
           details: "",
+          sizes: "",
           price: "",
           compareAtPrice: "",
           sku: "",

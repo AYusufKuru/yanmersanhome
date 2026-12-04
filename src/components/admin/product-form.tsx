@@ -23,6 +23,7 @@ export type ProductFormValues = {
   summary: string;
   description: string;
   details: string;
+  sizes: string;
   price: string;
   compareAtPrice: string;
   sku: string;
@@ -324,6 +325,18 @@ export function ProductForm({
           />
           <span className="mt-2 block text-sm text-muted">
             Her satıra bir bilgi yazın. İki nokta üst üste etiketi değerden ayırır.
+          </span>
+        </label>
+        <label className="text-sm text-espresso">
+          Ölçü seçenekleri
+          <textarea
+            name="sizes"
+            defaultValue={values.sizes}
+            placeholder={"28 × 13 cm\n35 × 20 cm"}
+            className={areaClass}
+          />
+          <span className="mt-2 block text-sm text-muted">
+            Her satıra bir ölçü. Birden fazla satır varsa üründe seçenek olarak çıkar.
           </span>
         </label>
       </div>

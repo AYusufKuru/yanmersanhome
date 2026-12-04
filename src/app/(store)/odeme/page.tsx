@@ -74,9 +74,14 @@ export default async function CheckoutPage() {
             {cart.lines
               .filter((line) => line.available)
               .map((line) => (
-                <li key={line.productId} className="flex justify-between gap-3">
+                <li
+                  key={`${line.productId}-${line.sizeLabel}`}
+                  className="flex justify-between gap-3"
+                >
                   <span className="text-espresso">
-                    {line.name} · {line.quantity}
+                    {line.name}
+                    {line.sizeLabel ? ` · ${line.sizeLabel}` : ""} ·{" "}
+                    {line.quantity}
                   </span>
                   <span className="shrink-0 text-espresso">
                     {formatPrice(line.lineTotal)}

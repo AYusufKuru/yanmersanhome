@@ -19,7 +19,11 @@ export async function removeSaved(formData: FormData) {
 }
 
 export async function addSavedToCart(formData: FormData) {
-  const result = await addProduct(String(formData.get("slug") ?? ""), 1);
+  const slug = String(formData.get("slug") ?? "");
+  const result = await addProduct(slug, 1);
+  if (result.error === "Ölçü seçin.") {
+    redirect(`/urun/${slug}`);
+  }
   if (result.error) {
     redirect("/istek-listesi");
   }

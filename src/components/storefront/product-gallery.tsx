@@ -1,63 +1,105 @@
 "use client";
 
-import { useState } from "react";
+import { useState, type ReactNode } from "react";
 
 type GalleryImage = {
   url: string;
   alt: string;
 };
 
+function Chevron({ direction }: { direction: "left" | "right" }) {
+  return (
+    <svg viewBox="0 0 24 24" aria-hidden="true" className="h-5 w-5">
+      <path
+        d={direction === "left" ? "M14 6 8 12l6 6" : "M10 6l6 6-6 6"}
+        fill="none"
+        stroke="currentColor"
+        strokeWidth="1.8"
+        strokeLinecap="round"
+        strokeLinejoin="round"
+      />
+    </svg>
+  );
+}
+
 export function ProductGallery({
   images,
   name,
+  wishlist,
 }: {
   images: GalleryImage[];
   name: string;
+  wishlist?: ReactNode;
 }) {
   const frames = images.filter((image) => image.url);
   const [index, setIndex] = useState(0);
   const current = frames[Math.min(index, Math.max(frames.length - 1, 0))];
+  const total = frames.length;
 
-  if (!current) {
-    return <div className="aspect-[4/3] w-full max-w-xl rounded-3xl bg-cream" />;
+  function step(delta: number) {
+    if (total < 2) {
+      return;
+    }
+    setIndex((value) => (value + delta + total) % total);
   }
 
   return (
-    <div className="w-full max-w-xl">
-      <div className="relative aspect-[4/3] overflow-hidden rounded-3xl border border-line bg-cream">
-        {/* eslint-disable-next-line @next/next/no-img-element */}
-        <img
-          src={current.url}
-          alt={current.alt || name}
-          className="absolute top-0 left-1/2 h-full w-auto max-w-none -translate-x-1/2"
-        />
+    <div>
+      <div className="relative overflow-hidden rounded-2xl bg-[#f3ece3]">
+        {current ? (
+          // eslint-disable-next-line @next/next/no-img-element
+          <img
+            src={current.url}
+            alt={current.alt || name}
+            className="aspect-[5/4] w-full object-cover"
+          />
+        ) : (
+          <div className="aspect-[5/4] w-full" />
+        )}
+        {wishlist ? (
+          <div className="absolute top-3 right-3">{wishlist}</div>
+        ) : null}
+        {total > 1 ? (
+          <>
+            <button
+              type="button"
+              aria-label="Önceki görsel"
+              onClick={() => step(-1)}
+              className="absolute top-1/2 left-3 grid h-9 w-9 -translate-y-1/2 place-items-center rounded-full bg-white/85 text-espresso shadow-sm"
+            >
+              <Chevron direction="left" />
+            </button>
+            <button
+              type="button"
+              aria-label="Sonraki görsel"
+              onClick={() => step(1)}
+              className="absolute top-1/2 right-3 grid h-9 w-9 -translate-y-1/2 place-items-center rounded-full bg-white/85 text-espresso shadow-sm"
+            >
+              <Chevron direction="right" />
+            </button>
+          </>
+        ) : null}
       </div>
-      {frames.length > 1 ? (
-        <ul className="mt-3 flex flex-wrap gap-3">
+      {total > 1 ? (
+        <ul className="mt-3 flex gap-3 overflow-x-auto pb-1">
           {frames.map((image, frame) => {
             const selected = frame === index;
             return (
-              <li key={`${image.url}-${frame}`}>
+              <li key={`${image.url}-${frame}`} className="shrink-0">
                 <button
                   type="button"
                   aria-pressed={selected}
                   aria-label={`${name}, görsel ${frame + 1}`}
                   onClick={() => setIndex(frame)}
-                  className={`group relative h-16 w-16 overflow-hidden rounded-2xl bg-cream ${
-                    selected
-                      ? "ring-2 ring-coffee ring-offset-2 ring-offset-card"
-                      : ""
+                  className={`h-[4.5rem] w-[4.5rem] overflow-hidden rounded-xl bg-[#f3ece3] ${
+                    selected ? "ring-2 ring-espresso ring-offset-2" : ""
                   }`}
                 >
                   {/* eslint-disable-next-line @next/next/no-img-element */}
                   <img
                     src={image.url}
                     alt=""
-                    className={`absolute top-0 left-1/2 h-full w-auto max-w-none -translate-x-1/2 transition-opacity duration-300 motion-reduce:transition-none ${
-                      selected
-                        ? "opacity-100"
-                        : "opacity-40 group-hover:opacity-100"
-                    }`}
+                    className="h-full w-full object-cover"
                   />
                 </button>
               </li>

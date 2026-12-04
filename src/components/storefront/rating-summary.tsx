@@ -62,9 +62,8 @@ function scrollToSection(
   event.preventDefault();
   history.pushState(null, "", `#${id}`);
   window.dispatchEvent(new Event("hashchange"));
-  const card = document.getElementById("urun-kart") ?? target;
   const reduce = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-  card.scrollIntoView({
+  target.scrollIntoView({
     behavior: reduce ? "auto" : "smooth",
     block: "start",
   });

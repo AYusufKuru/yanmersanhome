@@ -8,7 +8,11 @@ import {
   QuestionForm,
   ReviewForm,
 } from "@/components/storefront/feedback-forms";
-import { StarRow } from "@/components/storefront/rating-summary";
+import {
+  formatRating,
+  StarRow,
+} from "@/components/storefront/rating-summary";
+import type { RatingCounts } from "@/lib/feedback";
 import { formatPersonName } from "@/lib/format";
 
 type Author = { name: string };
@@ -43,9 +47,7 @@ export type ProductQuestionItem = {
 };
 
 function day(value: Date) {
-  return new Intl.DateTimeFormat("tr-TR", { dateStyle: "medium" }).format(
-    value,
-  );
+  return new Intl.DateTimeFormat("tr-TR", { dateStyle: "long" }).format(value);
 }
 
 function MemberPrompt({ text }: { text: string }) {
@@ -64,24 +66,32 @@ export type ProductFact = {
   value: string;
 };
 
-type Panel = "aciklama" | "bilgi" | "degerlendirmeler" | "soru-cevap";
-
-function panelFromHash(hash: string): Panel | null {
-  if (
-    hash === "#aciklama" ||
-    hash === "#bilgi" ||
-    hash === "#degerlendirmeler" ||
-    hash === "#soru-cevap"
-  ) {
-    return hash.slice(1) as Panel;
-  }
-  return null;
+function ReviewCard({ review }: { review: ProductReview }) {
+  const name = formatPersonName(review.user.name);
+  const initial = name.charAt(0).toLocaleUpperCase("tr-TR");
+  return (
+    <article className="rounded-2xl bg-[#f6f1ea] p-4">
+      <div className="flex items-start gap-3">
+        <span className="grid h-9 w-9 shrink-0 place-items-center rounded-full bg-white text-sm font-medium text-espresso">
+          {initial || "?"}
+        </span>
+        <div className="min-w-0">
+          <p className="text-sm font-medium text-espresso">{name}</p>
+          <p className="text-xs text-muted">{day(review.createdAt)}</p>
+        </div>
+      </div>
+      <div className="mt-2">
+        <StarRow value={review.rating} />
+      </div>
+      <p className="mt-2 text-sm leading-6 whitespace-pre-line text-espresso/85">
+        {review.body}
+      </p>
+    </article>
+  );
 }
 
 export function ProductFeedback({
   slug,
-  description,
-  facts,
   signedIn,
   isAdmin,
   ownReview,
@@ -89,10 +99,10 @@ export function ProductFeedback({
   questions,
   reviewCount,
   questionCount,
+  ratingAverage,
+  counts,
 }: {
   slug: string;
-  description: string;
-  facts: ProductFact[];
   signedIn: boolean;
   isAdmin: boolean;
   ownReview: { rating: number; body: string } | null;
@@ -100,14 +110,22 @@ export function ProductFeedback({
   questions: ProductQuestionItem[];
   reviewCount: number;
   questionCount: number;
+  ratingAverage: number | null;
+  counts: RatingCounts;
 }) {
-  const [panel, setPanel] = useState<Panel>("aciklama");
+  const [index, setIndex] = useState(0);
+  const [open, setOpen] = useState(false);
+  const score =
+    ratingAverage !== null && reviewCount > 0
+      ? formatRating(ratingAverage)
+      : "0,0";
+  const current = reviews[index] ?? null;
 
   useEffect(() => {
     function sync() {
-      const next = panelFromHash(window.location.hash);
-      if (next) {
-        setPanel(next);
+      const hash = window.location.hash;
+      if (hash === "#degerlendirmeler" || hash === "#soru-cevap") {
+        setOpen(true);
       }
     }
     sync();
@@ -115,133 +133,141 @@ export function ProductFeedback({
     return () => window.removeEventListener("hashchange", sync);
   }, []);
 
-  const tabs: { id: Panel; label: string }[] = [
-    { id: "aciklama", label: "Ürün açıklaması" },
-    { id: "bilgi", label: "Ürün bilgileri" },
-    { id: "degerlendirmeler", label: `Değerlendirme (${reviewCount})` },
-    { id: "soru-cevap", label: `Soru-Cevap (${questionCount})` },
-  ];
+  function showAll() {
+    setOpen(true);
+    history.pushState(null, "", "#degerlendirmeler");
+  }
 
   return (
     <section
-      id="urun-kart"
-      className="surface-panel mt-8 scroll-mt-24 rounded-[2rem] px-6 py-8 sm:px-10 sm:py-10"
+      id="degerlendirmeler"
+      className="mt-12 scroll-mt-28 border-t border-line pt-8"
     >
-      <div role="tablist" aria-label="Ürün ayrıntıları" className="flex flex-wrap gap-x-6 gap-y-2 border-b border-line">
-        {tabs.map((tab) => {
-          const selected = panel === tab.id;
-          return (
+      <h2 className="text-2xl font-semibold text-espresso">Müşteri Yorumları</h2>
+      <div className="mt-6 grid items-start gap-8 lg:grid-cols-2">
+        <div>
+          <p className="text-4xl font-semibold tracking-tight text-espresso">
+            {score}
+          </p>
+          <div className="mt-2">
+            <StarRow
+              value={reviewCount > 0 ? (ratingAverage ?? 0) : 0}
+              size="md"
+            />
+          </div>
+          <p className="mt-1 text-sm text-muted">
+            ({reviewCount} Değerlendirme)
+          </p>
+          <ul className="mt-5 space-y-2">
+            {([5, 4, 3, 2, 1] as const).map((star) => {
+              const share =
+                reviewCount > 0
+                  ? Math.round((counts[star] / reviewCount) * 100)
+                  : 0;
+              return (
+                <li key={star} className="grid grid-cols-[4.5rem_1fr_2.5rem] items-center gap-3 text-sm text-espresso">
+                  <span>
+                    {star} Yıldız
+                  </span>
+                  <span className="h-1.5 overflow-hidden rounded-full bg-[#ece4da]">
+                    <span
+                      className="block h-full rounded-full bg-[#3d2b22]"
+                      style={{ width: `${share}%` }}
+                    />
+                  </span>
+                  <span className="text-right text-muted">%{share}</span>
+                </li>
+              );
+            })}
+          </ul>
+        </div>
+        <div>
+          <div className="flex items-center justify-between gap-3 text-sm">
+            <p className="inline-flex items-center gap-1.5 font-medium text-espresso">
+              <svg viewBox="0 0 24 24" className="h-4 w-4" aria-hidden="true">
+                <path
+                  d="M4 8.5h16v9H4z"
+                  fill="none"
+                  stroke="currentColor"
+                  strokeWidth="1.6"
+                />
+                <circle cx="12" cy="13" r="2.2" fill="none" stroke="currentColor" strokeWidth="1.6" />
+                <path d="M9 8.5 10.2 6h3.6L15 8.5" fill="none" stroke="currentColor" strokeWidth="1.6" />
+              </svg>
+              Yorumlar ({reviewCount})
+            </p>
             <button
-              key={tab.id}
               type="button"
-              role="tab"
-              id={tab.id}
-              aria-selected={selected}
-              aria-controls={`panel-${tab.id}`}
-              onClick={() => {
-                setPanel(tab.id);
-                history.pushState(null, "", `#${tab.id}`);
-              }}
-              className={`border-b-2 pb-3 text-sm sm:text-base ${
-                selected
-                  ? "border-coffee text-espresso"
-                  : "border-transparent text-muted hover:text-espresso"
-              }`}
+              onClick={showAll}
+              className="text-espresso/80 hover:text-espresso"
             >
-              {tab.label}
+              Tüm Yorumları Gör →
             </button>
-          );
-        })}
+          </div>
+          <div className="mt-3">
+            {current ? (
+              <ReviewCard review={current} />
+            ) : (
+              <p className="rounded-2xl bg-[#f6f1ea] p-4 text-sm text-muted">
+                Henüz değerlendirme yok.
+              </p>
+            )}
+          </div>
+          {reviews.length > 1 ? (
+            <div className="mt-3 flex justify-end gap-2">
+              <button
+                type="button"
+                aria-label="Önceki yorum"
+                disabled={index === 0}
+                onClick={() => setIndex((value) => Math.max(0, value - 1))}
+                className="grid h-8 w-8 place-items-center rounded-full border border-line text-espresso disabled:opacity-40"
+              >
+                ‹
+              </button>
+              <button
+                type="button"
+                aria-label="Sonraki yorum"
+                disabled={index >= reviews.length - 1}
+                onClick={() =>
+                  setIndex((value) => Math.min(reviews.length - 1, value + 1))
+                }
+                className="grid h-8 w-8 place-items-center rounded-full border border-line text-espresso disabled:opacity-40"
+              >
+                ›
+              </button>
+            </div>
+          ) : null}
+        </div>
       </div>
 
-      {panel === "aciklama" ? (
-        <div
-          role="tabpanel"
-          id="panel-aciklama"
-          aria-labelledby="aciklama"
-          className="pt-6"
-        >
-          {description ? (
-            <p className="max-w-3xl text-base leading-8 whitespace-pre-line text-espresso/80 sm:text-lg">
-              {description}
-            </p>
+      {open ? (
+        <div className="mt-8 border-t border-line pt-6">
+          {reviews.length > 0 ? (
+            <ul className="space-y-4">
+              {reviews.map((review) => (
+                <li key={review.id}>
+                  <ReviewCard review={review} />
+                </li>
+              ))}
+            </ul>
           ) : (
-            <p className="text-base text-muted">Bu ürün için açıklama yok.</p>
+            <p className="text-sm text-muted">Henüz değerlendirme yok.</p>
           )}
-        </div>
-      ) : null}
-
-      {panel === "bilgi" ? (
-        <div
-          role="tabpanel"
-          id="panel-bilgi"
-          aria-labelledby="bilgi"
-          className="pt-6"
-        >
-          <dl className="overflow-hidden rounded-3xl border border-line bg-card">
-            {facts.map((fact, index) => (
-              <div
-                key={`${fact.label}-${index}`}
-                className="grid gap-1 border-b border-line px-5 py-4 last:border-b-0 sm:grid-cols-[11rem_1fr] sm:items-baseline sm:gap-8"
-              >
-                <dt className="text-sm text-muted">{fact.label}</dt>
-                <dd className="text-base text-espresso">{fact.value}</dd>
-              </div>
-            ))}
-          </dl>
-        </div>
-      ) : null}
-
-      {panel === "degerlendirmeler" ? (
-        <div
-          role="tabpanel"
-          id="panel-degerlendirmeler"
-          aria-labelledby="degerlendirmeler"
-          className="pt-2"
-        >
-        {reviews.length > 0 ? (
-          <ul className="space-y-6">
-            {reviews.map((review) => (
-              <li key={review.id} className="border-b border-line pb-6">
-                <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
-                  <StarRow value={review.rating} />
-                  <p className="text-sm text-espresso">
-                    {formatPersonName(review.user.name)}
-                  </p>
-                  <p className="text-sm text-muted">{day(review.createdAt)}</p>
-                </div>
-                <p className="mt-3 max-w-2xl text-base leading-7 whitespace-pre-line text-espresso/80">
-                  {review.body}
-                </p>
-              </li>
-            ))}
-          </ul>
-        ) : (
-          <p className="mt-6 text-base text-espresso/70">
-            Henüz değerlendirme yok.
-          </p>
-        )}
-        {signedIn ? (
-          <ReviewForm
-            key={`${ownReview?.rating ?? 0}-${ownReview?.body ?? ""}`}
-            slug={slug}
-            initialRating={ownReview?.rating ?? 0}
-            initialBody={ownReview?.body ?? ""}
-            editing={ownReview !== null}
-          />
-        ) : (
-          <MemberPrompt text="Yorum ve puan için üye girişi gerekli." />
-        )}
-        </div>
-      ) : null}
-
-      {panel === "soru-cevap" ? (
-        <div
-          role="tabpanel"
-          id="panel-soru-cevap"
-          aria-labelledby="soru-cevap"
-          className="pt-2"
-        >
+          {signedIn ? (
+            <ReviewForm
+              key={`${ownReview?.rating ?? 0}-${ownReview?.body ?? ""}`}
+              slug={slug}
+              initialRating={ownReview?.rating ?? 0}
+              initialBody={ownReview?.body ?? ""}
+              editing={ownReview !== null}
+            />
+          ) : (
+            <MemberPrompt text="Yorum ve puan için üye girişi gerekli." />
+          )}
+          <div id="soru-cevap" className="mt-10 scroll-mt-28">
+            <h3 className="text-lg font-semibold text-espresso">
+              Soru-Cevap ({questionCount})
+            </h3>
         {signedIn ? (
           <QuestionForm key={questions.length} slug={slug} />
         ) : (
@@ -315,6 +341,7 @@ export function ProductFeedback({
         ) : (
           <p className="mt-6 text-base text-espresso/70">Henüz soru yok.</p>
         )}
+          </div>
         </div>
       ) : null}
     </section>

@@ -27,6 +27,7 @@ type PresentableOrder = {
   items: {
     id: string;
     productName: string;
+    sizeLabel: string;
     quantity: number;
     lineTotal: Money;
   }[];
@@ -85,7 +86,9 @@ export function presentOrder(order: PresentableOrder) {
     createdLabel: formatDate(order.createdAt),
     lines: order.items.map((item) => ({
       id: item.id,
-      name: item.productName,
+      name: item.sizeLabel
+        ? `${item.productName} · ${item.sizeLabel}`
+        : item.productName,
       quantity: item.quantity,
       total: money(item.lineTotal),
     })),
@@ -140,6 +143,7 @@ export const orderReceiptSelect = {
     select: {
       id: true,
       productName: true,
+      sizeLabel: true,
       quantity: true,
       lineTotal: true,
     },

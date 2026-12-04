@@ -14,6 +14,7 @@ const maxQuantity = 99;
 
 type LoadedItem = {
   quantity: number;
+  sizeLabel: string;
   product: {
     id: string;
     slug: string;
@@ -64,6 +65,7 @@ const cartInclude = {
     orderBy: { id: "asc" as const },
     select: {
       quantity: true,
+      sizeLabel: true,
       product: {
         select: {
           id: true,
@@ -187,6 +189,7 @@ async function toView(cart: LoadedCart | null): Promise<CartView> {
       image: image?.url ?? null,
       imageAlt: image?.alt || item.product.name,
       unitPrice: lira(toKurus(item.product.price)),
+      sizeLabel: item.sizeLabel,
       quantity: priced?.quantity ?? 0,
       lineTotal: lira(priced?.lineKurus ?? 0),
       stock: item.product.stock,
@@ -218,6 +221,18 @@ async function loadCart(token: string | null) {
     where: { token },
     select: { id: true, userId: true, ...cartInclude },
   });
+}
+
+export async function getFreeShippingLimit() {
+  const settings = await prisma.siteSetting.findUnique({
+    where: { id: "default" },
+    select: { freeShippingLimit: true },
+  });
+  if (!settings?.freeShippingLimit) {
+    return null;
+  }
+  const amount = Number(settings.freeShippingLimit.toString());
+  return Number.isFinite(amount) && amount > 0 ? amount : null;
 }
 
 export async function getCartView() {
@@ -257,7 +272,11 @@ function refreshCart() {
   revalidatePath("/", "layout");
 }
 
-export async function addProduct(slug: string, quantity: number) {
+export async function addProduct(
+  slug: string,
+  quantity: number,
+  sizeId: string | null = null,
+) {
   const parsed = parseQuantity(quantity);
   if (!parsed) {
     return { error: "Adet geçersiz." };
@@ -265,41 +284,77 @@ export async function addProduct(slug: string, quantity: number) {
 
   const product = await prisma.product.findFirst({
     where: { slug, status: "ACTIVE" },
-    select: { id: true, stock: true },
+    select: {
+      id: true,
+      stock: true,
+      sizes: {
+        orderBy: { sortOrder: "asc" },
+        select: { id: true, label: true },
+      },
+    },
   });
   if (!product || product.stock < 1) {
     return { error: "Bu ürün şu an sepete eklenemiyor." };
   }
 
+  let chosen = product.sizes.length === 1 ? product.sizes[0] : null;
+  if (product.sizes.length > 1) {
+    chosen = product.sizes.find((size) => size.id === sizeId) ?? null;
+    if (!chosen) {
+      return { error: "Ölçü seçin." };
+    }
+  }
+  const sizeLabel = chosen?.label ?? "";
+
   const cart = await getOrCreateCart();
-  const current = cart.items.find((item) => item.product.id === product.id);
+  const current = cart.items.find(
+    (item) => item.product.id === product.id && item.sizeLabel === sizeLabel,
+  );
   const next = Math.min(product.stock, (current?.quantity ?? 0) + parsed);
   if (current && current.quantity >= product.stock) {
     return { error: "Stok kadar ekleyebilirsiniz." };
   }
 
   await prisma.cartItem.upsert({
-    where: { cartId_productId: { cartId: cart.id, productId: product.id } },
-    create: { cartId: cart.id, productId: product.id, quantity: next },
-    update: { quantity: next },
+    where: {
+      cartId_productId_sizeLabel: {
+        cartId: cart.id,
+        productId: product.id,
+        sizeLabel,
+      },
+    },
+    create: {
+      cartId: cart.id,
+      productId: product.id,
+      sizeId: chosen?.id ?? null,
+      sizeLabel,
+      quantity: next,
+    },
+    update: { quantity: next, sizeId: chosen?.id ?? null },
   });
   refreshCart();
   return {};
 }
 
-export async function setProductQuantity(productId: string, quantity: number) {
+export async function setProductQuantity(
+  productId: string,
+  quantity: number,
+  sizeLabel = "",
+) {
   const jar = await cookies();
   const cart = await loadCart(jar.get(cartCookieName)?.value ?? null);
   if (!cart) {
     return;
   }
 
+  const where = { cartId: cart.id, productId, sizeLabel };
   if (!Number.isInteger(quantity) || quantity < 1) {
-    await prisma.cartItem.deleteMany({
-      where: { cartId: cart.id, productId },
-    });
+    await prisma.cartItem.deleteMany({ where });
   } else {
-    const item = cart.items.find((entry) => entry.product.id === productId);
+    const item = cart.items.find(
+      (entry) =>
+        entry.product.id === productId && entry.sizeLabel === sizeLabel,
+    );
     if (!item) {
       return;
     }
@@ -309,12 +364,10 @@ export async function setProductQuantity(productId: string, quantity: number) {
       Math.max(item.product.stock, 0),
     );
     if (next < 1 || item.product.status !== "ACTIVE") {
-      await prisma.cartItem.deleteMany({
-        where: { cartId: cart.id, productId },
-      });
+      await prisma.cartItem.deleteMany({ where });
     } else {
       await prisma.cartItem.update({
-        where: { cartId_productId: { cartId: cart.id, productId } },
+        where: { cartId_productId_sizeLabel: where },
         data: { quantity: next },
       });
     }
@@ -322,8 +375,8 @@ export async function setProductQuantity(productId: string, quantity: number) {
   refreshCart();
 }
 
-export async function removeProduct(productId: string) {
-  await setProductQuantity(productId, 0);
+export async function removeProduct(productId: string, sizeLabel = "") {
+  await setProductQuantity(productId, 0, sizeLabel);
 }
 
 export async function applyCoupon(code: string) {

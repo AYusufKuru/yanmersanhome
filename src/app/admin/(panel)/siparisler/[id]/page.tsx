@@ -54,6 +54,7 @@ export default async function AdminOrderPage({ params }: AdminOrderPageProps) {
         select: {
           id: true,
           productName: true,
+          sizeLabel: true,
           sku: true,
           quantity: true,
           lineTotal: true,
@@ -94,7 +95,8 @@ export default async function AdminOrderPage({ params }: AdminOrderPageProps) {
           {order.items.map((item) => (
             <li key={item.id} className="flex justify-between gap-3">
               <span className="text-espresso">
-                {item.productName} · {item.quantity}
+                {item.productName}
+                {item.sizeLabel ? ` · ${item.sizeLabel}` : ""} · {item.quantity}
                 <span className="mt-1 block text-muted">{item.sku}</span>
               </span>
               <span className="text-espresso">{money(item.lineTotal)}</span>

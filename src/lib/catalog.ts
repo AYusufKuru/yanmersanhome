@@ -25,6 +25,7 @@ export type StoreProduct = {
   compareAtPrice: number | null;
   stock: number;
   sku: string;
+  featured: boolean;
   image: string | null;
   imageAlt: string;
   images: { url: string; alt: string }[];
@@ -50,6 +51,7 @@ type ProductRow = {
   compareAtPrice: { toString(): string } | null;
   stock: number;
   sku: string;
+  featured: boolean;
   seoTitle: string | null;
   seoDescription: string | null;
   categoryId: string;
@@ -68,6 +70,7 @@ const productSelect = {
   compareAtPrice: true,
   stock: true,
   sku: true,
+  featured: true,
   seoTitle: true,
   seoDescription: true,
   categoryId: true,
@@ -100,6 +103,7 @@ function toProduct(row: ProductRow, feedback: ProductFeedback): StoreProduct {
     compareAtPrice: money(row.compareAtPrice),
     stock: row.stock,
     sku: row.sku,
+    featured: row.featured,
     image: first?.url ?? null,
     imageAlt: first?.alt || row.name,
     images,
@@ -348,9 +352,16 @@ export async function getActiveProduct(slug: string) {
     return null;
   }
 
+  const sizes = await prisma.productSize.findMany({
+    where: { productId: row.id },
+    orderBy: { sortOrder: "asc" },
+    select: { id: true, label: true },
+  });
+
   return {
     product,
     related: listed.slice(1),
+    sizes,
   };
 }
 
