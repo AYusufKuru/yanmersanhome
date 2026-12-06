@@ -272,6 +272,11 @@ export default async function ProductPage({ params }: ProductPageProps) {
               ))}
             </ul>
           ) : null}
+          <ProductNotes
+            measures={measures}
+            features={features}
+            description={product.description}
+          />
           <ul className="mt-5 grid grid-cols-3 gap-3 text-center text-[11px] leading-snug text-[#3f2e27] lg:mt-6 lg:gap-4">
             <li className="flex flex-col items-center gap-2">
               <span className="grid h-12 w-12 place-items-center rounded-full bg-[#f3e6d6] text-[#8c6239] shadow-[inset_0_0_0_1px_rgb(140_98_57/0.16)] lg:h-14 lg:w-14">
@@ -342,11 +347,6 @@ export default async function ProductPage({ params }: ProductPageProps) {
               14 Gün Koşulsuz İade
             </li>
           </ul>
-          <ProductNotes
-            measures={measures}
-            features={features}
-            description={product.description}
-          />
         </div>
       </div>
       <ProductFeedback

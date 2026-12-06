@@ -1,4 +1,6 @@
-import type { ReactNode } from "react";
+"use client";
+
+import { useState, type ReactNode } from "react";
 import Link from "next/link";
 import type { ProductFact } from "@/components/storefront/product-feedback";
 
@@ -26,19 +28,38 @@ function Note({
   title: string;
   children: ReactNode;
 }) {
+  const [open, setOpen] = useState(false);
+
   return (
-    <details className="group border-b border-[#eadfd3]">
-      <summary className="flex cursor-pointer list-none items-center gap-3 py-3 text-xs font-medium text-[#3f2e27] lg:py-3.5 lg:text-sm">
+    <div className="border-b border-[#eadfd3]">
+      <button
+        type="button"
+        aria-expanded={open}
+        onClick={() => setOpen((value) => !value)}
+        className="flex w-full cursor-pointer items-center gap-3 py-3 text-left text-xs font-medium text-[#3f2e27] lg:py-3.5 lg:text-sm"
+      >
         <span className="grid h-8 w-8 shrink-0 place-items-center rounded-full bg-[#f3e6d6] text-[#8c6239]">
           {icon}
         </span>
         <span className="flex-1">{title}</span>
-        <span className="text-[#8c6239] transition-transform group-open:rotate-180">
+        <span
+          className={`text-[#8c6239] transition-transform duration-500 ease-out motion-reduce:transition-none ${open ? "rotate-180" : ""}`}
+        >
           <Chevron />
         </span>
-      </summary>
-      <div className="pb-3 pl-6 text-xs leading-5 text-muted lg:pb-4 lg:pl-8 lg:text-sm lg:leading-6">{children}</div>
-    </details>
+      </button>
+      <div
+        className={`grid transition-[grid-template-rows] duration-500 ease-out motion-reduce:transition-none ${open ? "grid-rows-[1fr]" : "grid-rows-[0fr]"}`}
+      >
+        <div className="overflow-hidden">
+          <div
+            className={`pb-3 pl-6 text-xs leading-5 text-muted transition-opacity duration-500 ease-out motion-reduce:transition-none lg:pb-4 lg:pl-8 lg:text-sm lg:leading-6 ${open ? "opacity-100" : "opacity-0"}`}
+          >
+            {children}
+          </div>
+        </div>
+      </div>
+    </div>
   );
 }
 
