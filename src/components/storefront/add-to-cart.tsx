@@ -1,6 +1,6 @@
 "use client";
 
-import { useActionState, useEffect, useState } from "react";
+import { useActionState, useEffect } from "react";
 import { addToCart } from "@/app/(store)/sepet/actions";
 import { WishlistButton } from "@/components/storefront/wishlist-button";
 import { track } from "@/lib/analytics";
@@ -11,18 +11,18 @@ export function AddToCart({
   price,
   saved,
   formId,
+  quantity,
 }: {
   slug: string;
   stock: number;
   price: number;
   saved: boolean;
   formId: string;
+  quantity: number;
 }) {
   const [state, action, pending] = useActionState(addToCart, {});
-  const [quantity, setQuantity] = useState(1);
   const outOfStock = stock < 1;
   const disabled = outOfStock || pending;
-  const max = Math.max(stock, 1);
 
   useEffect(() => {
     if (state.added) {
@@ -46,42 +46,15 @@ export function AddToCart({
       >
         <input type="hidden" name="slug" value={slug} />
         <input type="hidden" name="quantity" value={quantity} />
-        <div className="flex items-center gap-2">
-          <div className="inline-flex h-11 shrink-0 items-center rounded-full border border-[#eadfd3] bg-white lg:h-12">
-            <button
-              type="button"
-              aria-label="Adedi azalt"
-              disabled={outOfStock || quantity <= 1}
-              onClick={() => setQuantity((value) => Math.max(1, value - 1))}
-              className="grid h-11 w-9 place-items-center rounded-full text-base text-espresso disabled:opacity-40 lg:h-12 lg:w-10 lg:text-lg"
-            >
-              −
-            </button>
-            <span className="min-w-4 text-center text-xs text-espresso lg:min-w-5 lg:text-sm">
-              {quantity}
-            </span>
-            <button
-              type="button"
-              aria-label="Adedi artır"
-              disabled={outOfStock || quantity >= max}
-              onClick={() =>
-                setQuantity((value) => Math.min(max, value + 1))
-              }
-              className="grid h-11 w-9 place-items-center rounded-full text-base text-espresso disabled:opacity-40 lg:h-12 lg:w-10 lg:text-lg"
-            >
-              +
-            </button>
-          </div>
-          <button
-            type="submit"
-            name="intent"
-            value="cart"
-            disabled={disabled}
-            className="inline-flex h-11 flex-1 items-center justify-center rounded-full bg-[#5c4336] px-4 text-xs font-semibold tracking-[0.14em] text-white disabled:opacity-60 lg:h-12 lg:tracking-[0.16em]"
-          >
-            {outOfStock ? "STOKTA YOK" : pending ? "EKLENİYOR" : "SEPETE EKLE"}
-          </button>
-        </div>
+        <button
+          type="submit"
+          name="intent"
+          value="cart"
+          disabled={disabled}
+          className="inline-flex h-11 w-full items-center justify-center rounded-full bg-[#5c4336] px-4 text-xs font-semibold tracking-[0.14em] text-white disabled:opacity-60 lg:h-12 lg:tracking-[0.16em]"
+        >
+          {outOfStock ? "STOKTA YOK" : pending ? "EKLENİYOR" : "SEPETE EKLE"}
+        </button>
         <button
           type="submit"
           name="intent"

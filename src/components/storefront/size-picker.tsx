@@ -42,6 +42,7 @@ export function SizePicker({
 }) {
   const [width, setWidth] = useState("");
   const [height, setHeight] = useState("");
+  const [quantity, setQuantity] = useState(1);
   const rates: AreaRates = {
     defaultWidth,
     defaultHeight,
@@ -76,6 +77,8 @@ export function SizePicker({
     strike !== null ? Math.round((1 - shown / strike) * 100) : 0;
   const customActive = width !== "" || height !== "";
   const customSize = customSizeLabel(width, height);
+  const outOfStock = stock < 1;
+  const max = Math.max(stock, 1);
 
   function setDimension(side: "width" | "height", raw: string) {
     const next = raw.replace(/\D/g, "").slice(0, 3);
@@ -88,27 +91,50 @@ export function SizePicker({
 
   return (
     <>
-      <p className="mt-3 flex flex-wrap items-end gap-2.5">
-        {stock > 0 ? (
-          <span className="text-2xl leading-none font-bold tracking-tight text-[#3f2e27] lg:text-[2rem]">
-            {formatLira(shown)}
-          </span>
-        ) : (
-          <span className="text-2xl leading-none font-bold text-[#3f2e27]/40 lg:text-[2rem]">
-            Stokta yok
-          </span>
-        )}
-        {strike && stock > 0 ? (
-          <span className="pb-0.5 text-sm text-[#b3a69c] line-through lg:text-base">
-            {formatLira(strike)}
-          </span>
-        ) : null}
-        {discount > 0 && stock > 0 ? (
-          <span className="mb-0.5 rounded-full bg-[#3a2a22] px-2 py-1 text-xs font-semibold tracking-wide text-white lg:py-1 lg:text-[11px]">
-            %{discount} İNDİRİM
-          </span>
-        ) : null}
-      </p>
+      <div className="mt-3 flex items-center justify-start gap-3">
+        <div className="inline-flex h-11 shrink-0 items-center rounded-full border border-[#eadfd3] bg-white">
+          <button
+            type="button"
+            aria-label="Adedi azalt"
+            disabled={outOfStock || quantity <= 1}
+            onClick={() => setQuantity((value) => Math.max(1, value - 1))}
+            className="grid h-11 w-9 place-items-center rounded-full text-base text-espresso disabled:opacity-40"
+          >
+            −
+          </button>
+          <span className="min-w-4 text-center text-sm text-espresso">{quantity}</span>
+          <button
+            type="button"
+            aria-label="Adedi artır"
+            disabled={outOfStock || quantity >= max}
+            onClick={() => setQuantity((value) => Math.min(max, value + 1))}
+            className="grid h-11 w-9 place-items-center rounded-full text-base text-espresso disabled:opacity-40"
+          >
+            +
+          </button>
+        </div>
+        <p className="flex min-w-0 flex-wrap items-end gap-2.5">
+          {stock > 0 ? (
+            <span className="text-2xl leading-none font-bold tracking-tight text-[#3f2e27] lg:text-[2rem]">
+              {formatLira(shown)}
+            </span>
+          ) : (
+            <span className="text-2xl leading-none font-bold text-[#3f2e27]/40 lg:text-[2rem]">
+              Stokta yok
+            </span>
+          )}
+          {strike && stock > 0 ? (
+            <span className="pb-0.5 text-sm text-[#b3a69c] line-through lg:text-base">
+              {formatLira(strike)}
+            </span>
+          ) : null}
+          {discount > 0 && stock > 0 ? (
+            <span className="mb-0.5 rounded-full bg-[#3a2a22] px-2 py-1 text-xs font-semibold tracking-wide text-white lg:py-1 lg:text-[11px]">
+              %{discount} İNDİRİM
+            </span>
+          ) : null}
+        </p>
+      </div>
       {offerLabel ? (
         <p className="mt-3 inline-flex rounded-full bg-cream px-3 py-1.5 text-sm text-espresso">
           {offerLabel}
@@ -178,6 +204,7 @@ export function SizePicker({
         price={shown}
         saved={saved}
         formId={formId}
+        quantity={quantity}
       />
     </>
   );

@@ -9,6 +9,7 @@ import { cartCookieName, cartMaxAgeSeconds } from "@/lib/cart-cookie";
 import { emptyCart, type CartView, type CartViewLine } from "@/lib/cart-view";
 import { offerLabel, offersForProducts } from "@/lib/offer";
 import { lira, quoteCart, type QuoteCoupon } from "@/lib/quote";
+import { savedProductIds } from "@/lib/wishlist";
 import { resolveSize, unitLiraFromLabel, type AreaRates } from "@/lib/size-price";
 
 const maxQuantity = 99;
@@ -160,10 +161,11 @@ async function toView(cart: LoadedCart | null): Promise<CartView> {
     return { ...emptyCart, couponCode: cart?.coupon?.code ?? null };
   }
 
-  const [shipping, coupon, offers] = await Promise.all([
+  const [shipping, coupon, offers, savedIds] = await Promise.all([
     shippingSettings(),
     couponForQuote(cart),
     offersForProducts(cart.items.map((item) => item.product.id)),
+    savedProductIds(),
   ]);
   const quoted = quoteCart({
     lines: cart.items.map((item) => ({
@@ -203,6 +205,7 @@ async function toView(cart: LoadedCart | null): Promise<CartView> {
       lineTotal: lira(priced?.lineKurus ?? 0),
       stock: item.product.stock,
       available: priced?.available ?? false,
+      saved: savedIds.has(item.product.id),
     };
   });
 

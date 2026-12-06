@@ -11,9 +11,11 @@ type ProductPhoto = {
 export function ProductPhotos({
   images,
   fallbackAlt,
+  sizes = "(min-width: 1024px) 25vw, (min-width: 640px) 33vw, 50vw",
 }: {
   images: ProductPhoto[];
   fallbackAlt: string;
+  sizes?: string;
 }) {
   const [index, setIndex] = useState(0);
   const [playing, setPlaying] = useState(false);
@@ -57,7 +59,7 @@ export function ProductPhotos({
           src={image.url}
           alt={frame === current ? image.alt || fallbackAlt : ""}
           fill
-          sizes="(min-width: 1024px) 25vw, (min-width: 640px) 33vw, 50vw"
+          sizes={sizes}
           aria-hidden={frame === current ? undefined : true}
           className={`object-cover transition-opacity duration-700 ease-out motion-reduce:transition-none ${
             frame === current ? "opacity-100" : "opacity-0"

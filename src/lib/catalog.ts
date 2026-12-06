@@ -39,6 +39,7 @@ export type StoreProduct = {
 };
 
 const perCategory = 3;
+const homePerCategory = 8;
 
 type ProductRow = {
   id: string;
@@ -265,7 +266,7 @@ export async function homeCategoryRows() {
   await connection();
   const { roots, groups } = await productsByRoot();
   return roots.flatMap((root) => {
-    const products = pickRandom(groups.get(root.slug) ?? [], perCategory);
+    const products = (groups.get(root.slug) ?? []).slice(0, homePerCategory);
     if (products.length === 0) {
       return [];
     }

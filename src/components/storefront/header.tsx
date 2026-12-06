@@ -7,13 +7,10 @@ import type { CartView } from "@/lib/cart-view";
 import { CartDrawer } from "./cart-drawer";
 import {
   AccountIcon,
-  CartIcon,
   CloseIcon,
   HeartIcon,
   MenuIcon,
   SearchIcon,
-  ShieldIcon,
-  ShippingIcon,
 } from "./icons";
 import { MobileMenu } from "./mobile-menu";
 
@@ -22,32 +19,19 @@ type HeaderCategory = {
   name: string;
 };
 
-function shippingLine(limit: number | null) {
-  const amount =
-    limit && limit > 0
-      ? new Intl.NumberFormat("tr-TR", { maximumFractionDigits: 0 }).format(
-          limit,
-        )
-      : "1500";
-  return `${amount} TL Üzeri Alışverişlerde Ücretsiz Kargo`;
-}
-
 export function Header({
   categories,
   cart,
   wishlistCount,
   accountName,
-  freeShippingLimit = null,
 }: {
   categories: HeaderCategory[];
   cart: CartView;
   wishlistCount: number;
   accountName?: string | null;
-  freeShippingLimit?: number | null;
 }) {
   const pathname = usePathname();
   const searchRef = useRef<HTMLInputElement>(null);
-  const mobileSearchRef = useRef<HTMLInputElement>(null);
   const [menuOpen, setMenuOpen] = useState(false);
   const [searchOpen, setSearchOpen] = useState(false);
   const [scrolled, setScrolled] = useState(false);
@@ -62,8 +46,7 @@ export function Header({
       return;
     }
 
-    const narrow = window.matchMedia("(max-width: 1023px)").matches;
-    (onProduct && narrow ? mobileSearchRef : searchRef).current?.focus();
+    searchRef.current?.focus();
 
     function onKeyDown(event: KeyboardEvent) {
       if (event.key === "Escape") {
@@ -73,7 +56,7 @@ export function Header({
 
     window.addEventListener("keydown", onKeyDown);
     return () => window.removeEventListener("keydown", onKeyDown);
-  }, [onProduct, searchOpen]);
+  }, [searchOpen]);
 
   useEffect(() => {
     setSearchOpen(false);
@@ -94,118 +77,8 @@ export function Header({
     };
   }, [pathname]);
 
-  const mobileIcon = "grid h-10 w-10 shrink-0 place-items-center text-[#3f2e27]";
-
   return (
     <header>
-      {onProduct ? (
-        <div className="border-b border-[#eadfd3] bg-white lg:hidden">
-          <div className="flex flex-wrap items-center justify-center gap-x-3 gap-y-1 border-b border-[#eadfd3] px-3 py-1.5 text-[10px] tracking-wide text-[#8a7b70]">
-            <span className="inline-flex items-center gap-1.5">
-              <ShippingIcon className="h-3.5 w-3.5" />
-              {shippingLine(freeShippingLimit)}
-            </span>
-            <span className="hidden h-3 w-px bg-[#e5d8c8] sm:block" aria-hidden />
-            <span className="inline-flex items-center gap-1.5">
-              <ShieldIcon className="h-3.5 w-3.5" />
-              Güvenli Alışveriş
-            </span>
-          </div>
-          <div className="relative flex h-14 items-center px-1">
-            <button
-              type="button"
-              className={mobileIcon}
-              aria-label="Menüyü aç"
-              aria-expanded={menuOpen}
-              onClick={() => setMenuOpen(true)}
-            >
-              <MenuIcon className="h-5 w-5" />
-            </button>
-            <Link
-              href="/"
-              className="font-display absolute left-1/2 -translate-x-1/2 text-base font-medium tracking-tight text-[#3f2e27]"
-            >
-              Yanmersan
-              <span className="relative inline-block">
-                <svg
-                  viewBox="0 0 24 10"
-                  aria-hidden="true"
-                  className="absolute -top-2 left-1/2 h-2 w-3.5 -translate-x-1/2 text-[#3f2e27]"
-                >
-                  <path
-                    d="M2 9 12 1.5 22 9"
-                    fill="none"
-                    stroke="currentColor"
-                    strokeWidth="1.6"
-                    strokeLinejoin="round"
-                  />
-                </svg>
-                Home
-              </span>
-            </Link>
-            <div className="relative ml-auto flex items-center">
-              <form
-                action="/ara"
-                className={`absolute top-1/2 right-full mr-1 -translate-y-1/2 overflow-hidden rounded-full border border-line bg-white transition-[width,opacity] duration-300 ${
-                  searchOpen
-                    ? "w-36 opacity-100"
-                    : "pointer-events-none w-0 opacity-0"
-                }`}
-                aria-hidden={!searchOpen}
-              >
-                <label htmlFor="urun-arama" className="sr-only">
-                  Ürün ara
-                </label>
-                <input
-                  ref={mobileSearchRef}
-                  id="urun-arama"
-                  name="q"
-                  type="search"
-                  placeholder="Ara"
-                  tabIndex={searchOpen ? 0 : -1}
-                  className="search-field h-9 w-full appearance-none rounded-full border-0 bg-white px-3 text-sm text-espresso outline-none placeholder:text-muted"
-                />
-              </form>
-              <button
-                type="button"
-                className={mobileIcon}
-                aria-label={searchOpen ? "Aramayı kapat" : "Ara"}
-                aria-expanded={searchOpen}
-                onClick={() => setSearchOpen((open) => !open)}
-              >
-                {searchOpen ? (
-                  <CloseIcon className="h-5 w-5" />
-                ) : (
-                  <SearchIcon className="h-5 w-5" />
-                )}
-              </button>
-              <Link
-                href="/hesap"
-                aria-label={accountName ? `Hesap, ${accountName}` : "Hesap"}
-                className={mobileIcon}
-              >
-                <AccountIcon className="h-5 w-5" />
-              </Link>
-              <button
-                type="button"
-                className={`${mobileIcon} relative`}
-                aria-label={
-                  cart.count > 0 ? `Sepet, ${cart.count} ürün` : "Sepet"
-                }
-                onClick={() =>
-                  window.dispatchEvent(new Event("yanmersan:open-cart"))
-                }
-              >
-                <CartIcon className="h-5 w-5" />
-                {cart.count > 0 ? (
-                  <span className="absolute top-1.5 right-1.5 h-2 w-2 rounded-full bg-[#d64545]" />
-                ) : null}
-              </button>
-            </div>
-          </div>
-        </div>
-      ) : null}
-      <div className={onProduct ? "hidden lg:contents" : undefined}>
       <div
         aria-hidden
         className={`header-scrim pointer-events-none absolute inset-x-0 top-0 h-44 transition-opacity duration-500 ease-out motion-reduce:transition-none ${
@@ -338,7 +211,6 @@ export function Header({
             </button>
           </div>
         </div>
-      </div>
       </div>
       <CartDrawer cart={cart} />
       <MobileMenu

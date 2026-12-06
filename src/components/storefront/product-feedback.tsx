@@ -227,7 +227,21 @@ export function ProductFeedback({
             </button>
           </div>
           <div className="mt-3">
-            {current ? (
+            {open ? (
+              reviews.length > 0 ? (
+                <ul className="space-y-3">
+                  {reviews.map((review) => (
+                    <li key={review.id}>
+                      <ReviewCard review={review} image={image} />
+                    </li>
+                  ))}
+                </ul>
+              ) : (
+                <p className="rounded-2xl bg-[#f4efe8] p-4 text-sm text-[#8a7b70]">
+                  Henüz değerlendirme yok.
+                </p>
+              )
+            ) : current ? (
               <ReviewCard review={current} image={image} />
             ) : (
               <p className="rounded-2xl bg-[#f4efe8] p-4 text-sm text-[#8a7b70]">
@@ -235,7 +249,20 @@ export function ProductFeedback({
               </p>
             )}
           </div>
-          {reviews.length > 1 ? (
+          {open ? (
+            signedIn ? (
+              <ReviewForm
+                key={`${ownReview?.rating ?? 0}-${ownReview?.body ?? ""}`}
+                slug={slug}
+                initialRating={ownReview?.rating ?? 0}
+                initialBody={ownReview?.body ?? ""}
+                editing={ownReview !== null}
+              />
+            ) : (
+              <MemberPrompt text="Yorum ve puan için üye girişi gerekli." />
+            )
+          ) : null}
+          {!open && reviews.length > 1 ? (
             <div className="mt-3 flex justify-end gap-2">
               <button
                 type="button"
@@ -263,30 +290,7 @@ export function ProductFeedback({
       </div>
 
       {open ? (
-        <div className="mt-8 border-t border-line pt-6">
-          {reviews.length > 0 ? (
-            <ul className="space-y-4">
-              {reviews.map((review) => (
-                <li key={review.id}>
-                  <ReviewCard review={review} image={image} />
-                </li>
-              ))}
-            </ul>
-          ) : (
-            <p className="text-sm text-muted">Henüz değerlendirme yok.</p>
-          )}
-          {signedIn ? (
-            <ReviewForm
-              key={`${ownReview?.rating ?? 0}-${ownReview?.body ?? ""}`}
-              slug={slug}
-              initialRating={ownReview?.rating ?? 0}
-              initialBody={ownReview?.body ?? ""}
-              editing={ownReview !== null}
-            />
-          ) : (
-            <MemberPrompt text="Yorum ve puan için üye girişi gerekli." />
-          )}
-          <div id="soru-cevap" className="mt-10 scroll-mt-28">
+        <div id="soru-cevap" className="mt-8 scroll-mt-28 border-t border-line pt-6">
             <h3 className="text-lg font-semibold text-espresso">
               Soru-Cevap ({questionCount})
             </h3>
@@ -363,7 +367,6 @@ export function ProductFeedback({
         ) : (
           <p className="mt-6 text-base text-espresso/70">Henüz soru yok.</p>
         )}
-          </div>
         </div>
       ) : null}
     </section>

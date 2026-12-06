@@ -7,9 +7,11 @@ import { formatPrice } from "@/lib/format";
 export function ProductCard({
   product,
   showCategory = true,
+  compact = false,
 }: {
   product: StoreProduct;
   showCategory?: boolean;
+  compact?: boolean;
 }) {
   const compare =
     product.compareAtPrice !== null && product.compareAtPrice > product.price
@@ -17,8 +19,11 @@ export function ProductCard({
       : null;
 
   return (
-    <article>
-      <Link href={`/urun/${product.slug}`} className="block">
+    <article className={compact ? "min-w-0" : undefined}>
+      <Link
+        href={`/urun/${product.slug}`}
+        className={compact ? "block min-w-0" : "block"}
+      >
         <ProductPhotos
           images={
             product.images.length > 0
@@ -28,6 +33,11 @@ export function ProductCard({
                 : []
           }
           fallbackAlt={product.name}
+          sizes={
+            compact
+              ? "(min-width: 1024px) 25vw, (min-width: 640px) 33vw, 33vw"
+              : undefined
+          }
         />
         {showCategory ? (
           <p className="mt-4 text-xs tracking-[0.16em] text-coffee uppercase">
@@ -35,20 +45,27 @@ export function ProductCard({
           </p>
         ) : null}
         <h3
-          className={`font-display text-xl leading-snug text-espresso ${
-            showCategory ? "mt-1.5" : "mt-4"
-          }`}
+          className={`font-display text-espresso ${
+            compact
+              ? "truncate text-sm leading-tight sm:text-xl sm:leading-snug"
+              : "text-xl leading-snug"
+          } ${showCategory ? "mt-1.5" : compact ? "mt-2 sm:mt-4" : "mt-4"}`}
         >
           {product.name}
         </h3>
-        <div className="mt-2">
+        <div className={compact ? "mt-1 sm:mt-2" : "mt-2"}>
           <RatingSummary
             ratingAverage={product.ratingAverage}
             reviewCount={product.reviewCount}
             questionCount={product.questionCount}
+            size={compact ? "xs" : "sm"}
           />
         </div>
-        <p className="mt-1.5 flex flex-wrap items-baseline gap-x-2 text-base">
+        <p
+          className={`mt-1.5 flex flex-wrap items-baseline gap-x-2 ${
+            compact ? "text-sm sm:text-base" : "text-base"
+          }`}
+        >
           {product.stock > 0 ? (
             <span className="text-espresso">{formatPrice(product.price)}</span>
           ) : (

@@ -13,16 +13,28 @@ function StarIcon({ className }: { className?: string }) {
   );
 }
 
+type StarSize = "xs" | "sm" | "md";
+
+function starBox(size: StarSize) {
+  if (size === "md") {
+    return "h-4 w-4";
+  }
+  if (size === "xs") {
+    return "h-2.5 w-2.5 sm:h-3.5 sm:w-3.5";
+  }
+  return "h-3.5 w-3.5";
+}
+
 export function StarMark({
   fill,
   size = "sm",
   tone = "warm",
 }: {
   fill: number;
-  size?: "sm" | "md";
+  size?: StarSize;
   tone?: "warm" | "gold";
 }) {
-  const box = size === "md" ? "h-4 w-4" : "h-3.5 w-3.5";
+  const box = starBox(size);
   const amount = Math.min(1, Math.max(0, fill));
   const filled = tone === "gold" ? "text-[#f0b429]" : "text-warning";
   const empty = tone === "gold" ? "text-[#eadfd3]" : "text-espresso/15";
@@ -45,7 +57,7 @@ export function StarRow({
   tone = "warm",
 }: {
   value: number;
-  size?: "sm" | "md";
+  size?: StarSize;
   tone?: "warm" | "gold";
 }) {
   return (
@@ -93,7 +105,7 @@ export function RatingSummary({
   reviewCount: number;
   questionCount: number;
   linked?: boolean;
-  size?: "sm" | "md";
+  size?: StarSize;
 }) {
   const score =
     ratingAverage !== null && reviewCount > 0
@@ -101,7 +113,12 @@ export function RatingSummary({
       : null;
   const reviewLabel = `${reviewCount} Değerlendirme`;
   const questionLabel = `${questionCount} Soru-Cevap`;
-  const text = size === "md" ? "text-sm" : "text-xs sm:text-sm";
+  const text =
+    size === "md"
+      ? "text-sm"
+      : size === "xs"
+        ? "text-[10px] leading-tight sm:text-sm"
+        : "text-xs sm:text-sm";
 
   return (
     <p

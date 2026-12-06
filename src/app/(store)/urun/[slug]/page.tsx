@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
+import { BackButton } from "@/components/storefront/back-button";
 import { ProductGallery } from "@/components/storefront/product-gallery";
 import { ProductNotes } from "@/components/storefront/product-notes";
 import { ProductSurface } from "@/components/storefront/product-surface";
@@ -182,6 +183,9 @@ export default async function ProductPage({ params }: ProductPageProps) {
         name={product.name}
         value={product.price}
       />
+      <div className="mb-4">
+        <BackButton fallback={`/kategori/${product.categorySlug}`} />
+      </div>
       <div className="grid grid-cols-1 items-start gap-5 lg:grid-cols-[minmax(0,1fr)_minmax(22rem,1fr)] lg:gap-12">
         <div className="lg:row-span-2">
           <ProductGallery
@@ -268,70 +272,73 @@ export default async function ProductPage({ params }: ProductPageProps) {
               ))}
             </ul>
           ) : null}
-          <ul className="mt-4 grid grid-cols-3 gap-2 text-center text-[11px] leading-snug text-[#3f2e27] lg:mt-5">
-            <li className="flex flex-col items-center gap-1.5">
-              <svg viewBox="0 0 24 24" className="h-6 w-6 rounded-md border border-[#eadfd3] p-1 lg:h-8 lg:w-8 lg:rounded-lg lg:p-1.5" aria-hidden="true">
-                <path
-                  d="M4 8.2 12 4.5l8 3.7v8.2l-8 3.6-8-3.6z"
-                  fill="none"
-                  stroke="currentColor"
-                  strokeWidth="1.4"
-                />
-                <path
-                  d="m8.6 12.1 2.1 2.1 4.2-4.4"
-                  fill="none"
-                  stroke="currentColor"
-                  strokeWidth="1.4"
-                  strokeLinecap="round"
-                />
-              </svg>
+          <ul className="mt-5 grid grid-cols-3 gap-3 text-center text-[11px] leading-snug text-[#3f2e27] lg:mt-6 lg:gap-4">
+            <li className="flex flex-col items-center gap-2">
+              <span className="grid h-12 w-12 place-items-center rounded-full bg-[#f3e6d6] text-[#8c6239] shadow-[inset_0_0_0_1px_rgb(140_98_57/0.16)] lg:h-14 lg:w-14">
+                <svg viewBox="0 0 24 24" className="h-6 w-6" aria-hidden="true">
+                  <path
+                    d="M4 8.2 12 4.5l8 3.7v8.2l-8 3.6-8-3.6z"
+                    fill="none"
+                    stroke="currentColor"
+                    strokeWidth="1.8"
+                    strokeLinejoin="round"
+                  />
+                  <path
+                    d="m8.4 12.2 2.2 2.2 4.6-4.8"
+                    fill="none"
+                    stroke="currentColor"
+                    strokeWidth="1.8"
+                    strokeLinecap="round"
+                    strokeLinejoin="round"
+                  />
+                </svg>
+              </span>
               Kırılmaya Karşı Garantili Paketleme
             </li>
-            <li className="flex flex-col items-center gap-1.5">
-              <svg viewBox="0 0 24 24" className="h-6 w-6 rounded-md border border-[#eadfd3] p-1 lg:h-8 lg:w-8 lg:rounded-lg lg:p-1.5" aria-hidden="true">
-                <rect
-                  x="6"
-                  y="10"
-                  width="12"
-                  height="9"
-                  rx="1.5"
-                  fill="none"
-                  stroke="currentColor"
-                  strokeWidth="1.4"
-                />
-                <path
-                  d="M8.5 10V8a3.5 3.5 0 0 1 7 0v2"
-                  fill="none"
-                  stroke="currentColor"
-                  strokeWidth="1.4"
-                />
-              </svg>
+            <li className="flex flex-col items-center gap-2">
+              <span className="grid h-12 w-12 place-items-center rounded-full bg-[#f3e6d6] text-[#8c6239] shadow-[inset_0_0_0_1px_rgb(140_98_57/0.16)] lg:h-14 lg:w-14">
+                <svg viewBox="0 0 24 24" className="h-6 w-6" aria-hidden="true">
+                  <rect
+                    x="5.5"
+                    y="10"
+                    width="13"
+                    height="9"
+                    rx="2"
+                    fill="none"
+                    stroke="currentColor"
+                    strokeWidth="1.8"
+                  />
+                  <path
+                    d="M8.5 10V8.2a3.5 3.5 0 0 1 7 0V10"
+                    fill="none"
+                    stroke="currentColor"
+                    strokeWidth="1.8"
+                    strokeLinecap="round"
+                  />
+                </svg>
+              </span>
               256-Bit Güvenli Ödeme
-              {/* eslint-disable-next-line @next/next/no-img-element */}
-              <img
-                src="/payments/logo-band-colored.svg"
-                alt="Visa, Mastercard ve Troy"
-                className="h-3 w-auto lg:h-4"
-              />
             </li>
-            <li className="flex flex-col items-center gap-1.5">
-              <svg viewBox="0 0 24 24" className="h-6 w-6 rounded-md border border-[#eadfd3] p-1 lg:h-8 lg:w-8 lg:rounded-lg lg:p-1.5" aria-hidden="true">
-                <path
-                  d="M12 4.5a7.5 7.5 0 1 1-4.6 13.4"
-                  fill="none"
-                  stroke="currentColor"
-                  strokeWidth="1.4"
-                  strokeLinecap="round"
-                />
-                <path
-                  d="M7 12.5 4.5 15 7 17.5"
-                  fill="none"
-                  stroke="currentColor"
-                  strokeWidth="1.4"
-                  strokeLinecap="round"
-                  strokeLinejoin="round"
-                />
-              </svg>
+            <li className="flex flex-col items-center gap-2">
+              <span className="grid h-12 w-12 place-items-center rounded-full bg-[#f3e6d6] text-[#8c6239] shadow-[inset_0_0_0_1px_rgb(140_98_57/0.16)] lg:h-14 lg:w-14">
+                <svg viewBox="0 0 24 24" className="h-6 w-6" aria-hidden="true">
+                  <path
+                    d="M19.2 12a7.2 7.2 0 1 1-2.1-5.1"
+                    fill="none"
+                    stroke="currentColor"
+                    strokeWidth="1.8"
+                    strokeLinecap="round"
+                  />
+                  <path
+                    d="M19.4 4.8v4.2h-4.2"
+                    fill="none"
+                    stroke="currentColor"
+                    strokeWidth="1.8"
+                    strokeLinecap="round"
+                    strokeLinejoin="round"
+                  />
+                </svg>
+              </span>
               14 Gün Koşulsuz İade
             </li>
           </ul>

@@ -18,6 +18,10 @@ const nextConfig: NextConfig = {
         pathname: "/uploads/**",
         search: "",
       },
+      {
+        pathname: "/home/**",
+        search: "",
+      },
     ],
   },
   cacheComponents: true,

@@ -80,6 +80,11 @@ export async function getWishlistCount() {
   return wishlist?.items.length ?? 0;
 }
 
+export async function savedProductIds() {
+  const wishlist = await loadWishlist(await currentToken());
+  return new Set(wishlist?.items.map((item) => item.product.id) ?? []);
+}
+
 export async function wishlistHas(productId: string) {
   const wishlist = await loadWishlist(await currentToken());
   if (!wishlist) {

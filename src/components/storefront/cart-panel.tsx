@@ -9,6 +9,7 @@ import {
   submitCoupon,
   updateCartQuantity,
 } from "@/app/(store)/sepet/actions";
+import { WishlistButton } from "@/components/storefront/wishlist-button";
 import type { CartView, CartViewLine } from "@/lib/cart-view";
 import { formatPrice } from "@/lib/format";
 
@@ -60,20 +61,25 @@ function QuantityForm({
 function LineItem({ line }: { line: CartViewLine }) {
   return (
     <li className="flex gap-4 py-5">
-      <Link
-        href={`/urun/${line.slug}`}
-        className="relative h-28 w-24 shrink-0 overflow-hidden rounded-2xl bg-cream"
-      >
-        {line.image ? (
-          <Image
-            src={line.image}
-            alt={line.imageAlt}
-            fill
-            sizes="96px"
-            className="object-cover"
-          />
-        ) : null}
-      </Link>
+      <div className="relative h-28 w-24 shrink-0">
+        <Link
+          href={`/urun/${line.slug}`}
+          className="absolute inset-0 overflow-hidden rounded-2xl bg-cream"
+        >
+          {line.image ? (
+            <Image
+              src={line.image}
+              alt={line.imageAlt}
+              fill
+              sizes="96px"
+              className="object-cover"
+            />
+          ) : null}
+        </Link>
+        <div className="absolute top-1.5 right-1.5">
+          <WishlistButton slug={line.slug} saved={line.saved} variant="cart" />
+        </div>
+      </div>
       <div className="flex min-w-0 flex-1 flex-col">
         <div className="flex items-start justify-between gap-3">
           <Link
@@ -98,15 +104,15 @@ function LineItem({ line }: { line: CartViewLine }) {
             stock={line.stock}
           />
           <form action={removeFromCart}>
-            <input type="hidden" name="productId" value={line.productId} />
-            <input type="hidden" name="sizeLabel" value={line.sizeLabel} />
-            <button
-              type="submit"
-              className="h-10 text-sm text-muted hover:text-espresso"
-            >
-              Kaldır
-            </button>
-          </form>
+              <input type="hidden" name="productId" value={line.productId} />
+              <input type="hidden" name="sizeLabel" value={line.sizeLabel} />
+              <button
+                type="submit"
+                className="h-10 text-sm text-muted hover:text-espresso"
+              >
+                Kaldır
+              </button>
+            </form>
         </div>
       </div>
     </li>

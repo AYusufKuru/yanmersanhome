@@ -9,7 +9,7 @@ function Chevron() {
         d="m6 9 6 6 6-6"
         fill="none"
         stroke="currentColor"
-        strokeWidth="1.8"
+        strokeWidth="2.2"
         strokeLinecap="round"
         strokeLinejoin="round"
       />
@@ -28,10 +28,12 @@ function Note({
 }) {
   return (
     <details className="group border-b border-[#eadfd3]">
-      <summary className="flex cursor-pointer list-none items-center gap-2 py-2.5 text-xs font-medium text-[#3f2e27] lg:gap-3 lg:py-3.5 lg:text-sm">
-        <span className="text-espresso/80">{icon}</span>
+      <summary className="flex cursor-pointer list-none items-center gap-3 py-3 text-xs font-medium text-[#3f2e27] lg:py-3.5 lg:text-sm">
+        <span className="grid h-8 w-8 shrink-0 place-items-center rounded-full bg-[#f3e6d6] text-[#8c6239]">
+          {icon}
+        </span>
         <span className="flex-1">{title}</span>
-        <span className="text-muted transition-transform group-open:rotate-180">
+        <span className="text-[#8c6239] transition-transform group-open:rotate-180">
           <Chevron />
         </span>
       </summary>
@@ -72,10 +74,10 @@ export function ProductNotes({
         icon={
           <svg viewBox="0 0 24 24" className="h-4 w-4" aria-hidden="true">
             <path
-              d="M4 8h16M4 16h16M8 8v8M12 8v4M16 8v8"
+              d="M4 7.5h16M4 16.5h16M8 7.5v9M12 7.5v5M16 7.5v9"
               fill="none"
               stroke="currentColor"
-              strokeWidth="1.6"
+              strokeWidth="1.9"
               strokeLinecap="round"
             />
           </svg>
@@ -95,7 +97,7 @@ export function ProductNotes({
               d="M12 3.8 14.1 8l4.6.6-3.3 3.2.8 4.6L12 14.3 7.8 16.4l.8-4.6L5.3 8.6 9.9 8z"
               fill="none"
               stroke="currentColor"
-              strokeWidth="1.6"
+              strokeWidth="1.9"
               strokeLinejoin="round"
             />
           </svg>
@@ -118,25 +120,11 @@ export function ProductNotes({
               d="M3 7.5h11V16H3zM14 10.5h4.2L20.5 14V16H14"
               fill="none"
               stroke="currentColor"
-              strokeWidth="1.6"
+              strokeWidth="1.9"
               strokeLinejoin="round"
             />
-            <circle
-              cx="7"
-              cy="17.6"
-              r="1.3"
-              fill="none"
-              stroke="currentColor"
-              strokeWidth="1.6"
-            />
-            <circle
-              cx="16.5"
-              cy="17.6"
-              r="1.3"
-              fill="none"
-              stroke="currentColor"
-              strokeWidth="1.6"
-            />
+            <circle cx="7" cy="17.6" r="1.35" fill="currentColor" />
+            <circle cx="16.5" cy="17.6" r="1.35" fill="currentColor" />
           </svg>
         }
       >

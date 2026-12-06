@@ -11,7 +11,7 @@ export function WishlistButton({
 }: {
   slug: string;
   saved: boolean;
-  variant?: "icon" | "overlay" | "text";
+  variant?: "icon" | "overlay" | "text" | "cart";
 }) {
   const [state, action, pending] = useActionState(toggleSaved, { saved });
   const [override, setOverride] = useState<boolean | null>(null);
@@ -48,7 +48,11 @@ export function WishlistButton({
         aria-pressed={on}
         aria-label={on ? "İstek listesinden çıkar" : "İstek listesine ekle"}
         className={
-          variant === "text"
+          variant === "cart"
+            ? `grid h-8 w-8 place-items-center rounded-full bg-white/95 shadow-[0_4px_14px_-6px_rgb(74_52_38/0.55)] transition-colors disabled:opacity-60 ${
+                on ? "text-coffee" : "text-espresso/55 hover:text-espresso"
+              }`
+            : variant === "text"
             ? "inline-flex items-center gap-1.5 text-xs text-[#8a7b70] disabled:opacity-60"
             : variant === "overlay"
               ? `grid h-7 w-7 place-items-center rounded-full bg-white/90 shadow-sm disabled:opacity-60 lg:h-9 lg:w-9 ${
@@ -60,7 +64,7 @@ export function WishlistButton({
         }
       >
         <HeartIcon
-          className={variant === "text" ? "h-4 w-4" : "h-5 w-5"}
+          className={variant === "text" || variant === "cart" ? "h-4 w-4" : "h-5 w-5"}
           filled={on}
         />
         {variant === "text" ? label : null}

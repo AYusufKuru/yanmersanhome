@@ -10,6 +10,7 @@ export type CartViewLine = {
   lineTotal: number;
   stock: number;
   available: boolean;
+  saved: boolean;
 };
 
 export type CartView = {
