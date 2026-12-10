@@ -147,3 +147,22 @@ export function basketForTotal(
   }
   return lines;
 }
+
+/**
+ * iyzico's hosted page, e.g. `https://cpp.iyzipay.com?token=…` (no slash
+ * before the query), on iyzipay.com or one of its subdomains, over https.
+ */
+export function isIyzicoPageUrl(value: unknown): value is string {
+  if (typeof value !== "string") {
+    return false;
+  }
+  try {
+    const url = new URL(value);
+    return (
+      url.protocol === "https:" &&
+      (url.hostname === "iyzipay.com" || url.hostname.endsWith(".iyzipay.com"))
+    );
+  } catch {
+    return false;
+  }
+}

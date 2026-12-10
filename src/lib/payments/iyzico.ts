@@ -6,6 +6,7 @@ import {
   checkoutResultSigned,
   iyzicoAuthorization,
   iyzicoPrice,
+  isIyzicoPageUrl,
   priceToKurus,
   type BasketLine,
   type CheckoutFormResult,
@@ -76,6 +77,14 @@ function safeMessage(value: unknown) {
     .replace(/[^\s@]+@[^\s@]+/g, "[e-posta]")
     .replace(/\d[\d\s-]{5,}\d/g, "[sayı]")
     .slice(0, 300);
+}
+
+function hostOf(value: string) {
+  try {
+    return new URL(value).hostname;
+  } catch {
+    return "geçersiz";
+  }
 }
 
 function splitName(fullName: string) {
@@ -162,17 +171,15 @@ export async function startCheckoutForm(
   });
 
   const url = result.paymentPageUrl;
-  if (
-    result.status !== "success" ||
-    typeof url !== "string" ||
-    !/^https:\/\/([a-z0-9-]+\.)*iyzipay\.com\//.test(url)
-  ) {
-    // Code plus iyzico's own message, never the request. Long digit runs and
-    // e-mail addresses are masked in case the message echoes submitted data.
+  if (result.status !== "success" || !isIyzicoPageUrl(url)) {
+    // Status, code and iyzico's own message, never the request. Long digit
+    // runs and e-mail addresses are masked in case the message echoes data.
     console.error(
       "iyzico ödeme formu açılamadı.",
+      String(result.status),
       String(result.errorCode),
       safeMessage(result.errorMessage),
+      typeof url === "string" ? `url-host:${hostOf(url)}` : "url-yok",
     );
     return {
       error: "Ödeme sayfası şu an açılamadı. Biraz sonra yeniden deneyin.",

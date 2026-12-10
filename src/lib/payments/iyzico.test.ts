@@ -8,6 +8,7 @@ import {
   iyzicoAuthorization,
   iyzicoPrice,
   iyzicoSignature,
+  isIyzicoPageUrl,
   priceToKurus,
 } from "./iyzico-sign";
 
@@ -120,5 +121,22 @@ describe("iyzico sepeti", () => {
   it("tutmayan toplamı ve sıfır siparişi reddeder", () => {
     assert.throws(() => basketForTotal(lines, 0, 80000));
     assert.throws(() => basketForTotal(lines, 0, 0));
+  });
+});
+
+describe("isIyzicoPageUrl", () => {
+  it("accepts iyzico's hosted page without a slash before the query", () => {
+    assert.ok(isIyzicoPageUrl("https://cpp.iyzipay.com?token=abc&lang=tr"));
+    assert.ok(
+      isIyzicoPageUrl("https://sandbox-cpp.iyzipay.com/?token=abc&lang=tr"),
+    );
+  });
+
+  it("rejects other hosts, plain http and non-strings", () => {
+    assert.ok(!isIyzicoPageUrl("http://cpp.iyzipay.com?token=abc"));
+    assert.ok(!isIyzicoPageUrl("https://iyzipay.com.evil.example/?t=1"));
+    assert.ok(!isIyzicoPageUrl("https://eviliyzipay.com/?t=1"));
+    assert.ok(!isIyzicoPageUrl("not a url"));
+    assert.ok(!isIyzicoPageUrl(undefined));
   });
 });
