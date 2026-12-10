@@ -83,10 +83,8 @@ function ReviewCard({
             {initial || "?"}
           </span>
           <div className="min-w-0">
+            {/* No "verified buyer" mark: reviews do not require a purchase. */}
             <p className="text-sm font-semibold text-[#3f2e27]">{name}</p>
-            <p className="mt-0.5 inline-flex items-center gap-1 text-[11px] text-[#2f9d4a]">
-              <span aria-hidden>✓</span> Doğrulanmış Alıcı
-            </p>
           </div>
         </div>
         <p className="shrink-0 text-xs text-[#8a7b70]">{day(review.createdAt)}</p>
@@ -165,89 +163,21 @@ export function ProductFeedback({
       className="mt-8 scroll-mt-28 border-t border-[#eadfd3] pt-5 lg:mt-12 lg:pt-8"
     >
       <h2 className="text-lg font-bold text-[#3f2e27] lg:text-2xl">Müşteri Yorumları</h2>
-      <div className="mt-4 grid grid-cols-2 items-start gap-3 lg:mt-6 lg:gap-8">
-        <div>
-          <p className="text-2xl font-bold tracking-tight text-[#3f2e27] lg:text-4xl">
-            {score}
-          </p>
-          <div className="mt-2">
-            <StarRow
-              value={reviewCount > 0 ? (ratingAverage ?? 0) : 0}
-              size="md"
-              tone="gold"
-            />
-          </div>
-          <p className="mt-1 text-[11px] text-[#8a7b70] lg:text-sm">
-            ({reviewCount} Değerlendirme)
-          </p>
-          <ul className="mt-5 space-y-2">
-            {([5, 4, 3, 2, 1] as const).map((star) => {
-              const share =
-                reviewCount > 0
-                  ? Math.round((counts[star] / reviewCount) * 100)
-                  : 0;
-              return (
-                <li key={star} className="grid grid-cols-[3.1rem_1fr_1.8rem] items-center gap-1.5 text-[10px] text-[#3f2e27] lg:grid-cols-[4.5rem_1fr_2.5rem] lg:gap-3 lg:text-sm">
-                  <span>
-                    {star} Yıldız
-                  </span>
-                  <span className="h-1.5 overflow-hidden rounded-full bg-[#eadfd3]">
-                    <span
-                      className="block h-full rounded-full bg-[#3a2a22]"
-                      style={{ width: `${share}%` }}
-                    />
-                  </span>
-                  <span className="text-right text-[#8a7b70]">%{share}</span>
-                </li>
-              );
-            })}
-          </ul>
-        </div>
-        <div>
-          <div className="flex items-center justify-between gap-2 text-[11px] lg:gap-3 lg:text-sm">
-            <p className="inline-flex items-center gap-1.5 font-medium text-[#3f2e27]">
-              <svg viewBox="0 0 24 24" className="h-4 w-4" aria-hidden="true">
-                <path
-                  d="M4 8.5h16v9H4z"
-                  fill="none"
-                  stroke="currentColor"
-                  strokeWidth="1.6"
-                />
-                <circle cx="12" cy="13" r="2.2" fill="none" stroke="currentColor" strokeWidth="1.6" />
-                <path d="M9 8.5 10.2 6h3.6L15 8.5" fill="none" stroke="currentColor" strokeWidth="1.6" />
-              </svg>
-              Fotoğraflı Yorumlar ({reviewCount})
-            </p>
-            <button
-              type="button"
-              onClick={showAll}
-              className="text-[#8a7b70] hover:text-[#3f2e27]"
-            >
-              Tüm Yorumları Gör →
-            </button>
-          </div>
-          <div className="mt-3">
-            {open ? (
-              reviews.length > 0 ? (
-                <ul className="space-y-3">
-                  {reviews.map((review) => (
-                    <li key={review.id}>
-                      <ReviewCard review={review} image={image} />
-                    </li>
-                  ))}
-                </ul>
-              ) : (
-                <p className="rounded-2xl bg-[#f4efe8] p-4 text-sm text-[#8a7b70]">
-                  Henüz değerlendirme yok.
-                </p>
-              )
-            ) : current ? (
-              <ReviewCard review={current} image={image} />
-            ) : (
-              <p className="rounded-2xl bg-[#f4efe8] p-4 text-sm text-[#8a7b70]">
-                Henüz değerlendirme yok.
-              </p>
-            )}
+      {reviewCount === 0 ? (
+        // No reviews yet: one inviting line instead of a big "0,0" with empty
+        // bars, which reads as "nobody bought this".
+        <div className="mt-3 lg:mt-4">
+          <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl bg-[#f4efe8] px-4 py-3">
+            <p className="text-sm text-[#3f2e27]">Bu ürünü ilk siz değerlendirin.</p>
+            {!open ? (
+              <button
+                type="button"
+                onClick={showAll}
+                className="text-sm font-medium text-[#5c4336] underline-offset-4 hover:underline"
+              >
+                Yorum yaz →
+              </button>
+            ) : null}
           </div>
           {open ? (
             signedIn ? (
@@ -262,32 +192,132 @@ export function ProductFeedback({
               <MemberPrompt text="Yorum ve puan için üye girişi gerekli." />
             )
           ) : null}
-          {!open && reviews.length > 1 ? (
-            <div className="mt-3 flex justify-end gap-2">
+        </div>
+      ) : (
+        <div className="mt-4 grid grid-cols-2 items-start gap-3 lg:mt-6 lg:gap-8">
+          <div>
+            <p className="text-2xl font-bold tracking-tight text-[#3f2e27] lg:text-4xl">
+              {score}
+            </p>
+            <div className="mt-2">
+              <StarRow
+                value={reviewCount > 0 ? (ratingAverage ?? 0) : 0}
+                size="md"
+                tone="gold"
+              />
+            </div>
+            <p className="mt-1 text-[11px] text-[#8a7b70] lg:text-sm">
+              ({reviewCount} Değerlendirme)
+            </p>
+            <ul className="mt-5 space-y-2">
+              {([5, 4, 3, 2, 1] as const).map((star) => {
+                const share =
+                  reviewCount > 0
+                    ? Math.round((counts[star] / reviewCount) * 100)
+                    : 0;
+                return (
+                  <li key={star} className="grid grid-cols-[3.1rem_1fr_1.8rem] items-center gap-1.5 text-[10px] text-[#3f2e27] lg:grid-cols-[4.5rem_1fr_2.5rem] lg:gap-3 lg:text-sm">
+                    <span>
+                      {star} Yıldız
+                    </span>
+                    <span className="h-1.5 overflow-hidden rounded-full bg-[#eadfd3]">
+                      <span
+                        className="block h-full rounded-full bg-[#3a2a22]"
+                        style={{ width: `${share}%` }}
+                      />
+                    </span>
+                    <span className="text-right text-[#8a7b70]">%{share}</span>
+                  </li>
+                );
+              })}
+            </ul>
+          </div>
+          <div>
+            <div className="flex items-center justify-between gap-2 text-[11px] lg:gap-3 lg:text-sm">
+              <p className="inline-flex items-center gap-1.5 font-medium text-[#3f2e27]">
+                <svg viewBox="0 0 24 24" className="h-4 w-4" aria-hidden="true">
+                  <path
+                    d="M4 8.5h16v9H4z"
+                    fill="none"
+                    stroke="currentColor"
+                    strokeWidth="1.6"
+                  />
+                  <circle cx="12" cy="13" r="2.2" fill="none" stroke="currentColor" strokeWidth="1.6" />
+                  <path d="M9 8.5 10.2 6h3.6L15 8.5" fill="none" stroke="currentColor" strokeWidth="1.6" />
+                </svg>
+                Yorumlar ({reviewCount})
+              </p>
               <button
                 type="button"
-                aria-label="Önceki yorum"
-                disabled={index === 0}
-                onClick={() => setIndex((value) => Math.max(0, value - 1))}
-                className="grid h-8 w-8 place-items-center rounded-full border border-line text-espresso disabled:opacity-40"
+                onClick={showAll}
+                className="text-[#8a7b70] hover:text-[#3f2e27]"
               >
-                ‹
-              </button>
-              <button
-                type="button"
-                aria-label="Sonraki yorum"
-                disabled={index >= reviews.length - 1}
-                onClick={() =>
-                  setIndex((value) => Math.min(reviews.length - 1, value + 1))
-                }
-                className="grid h-8 w-8 place-items-center rounded-full border border-line text-espresso disabled:opacity-40"
-              >
-                ›
+                Tüm Yorumları Gör →
               </button>
             </div>
-          ) : null}
+            <div className="mt-3">
+              {open ? (
+                reviews.length > 0 ? (
+                  <ul className="space-y-3">
+                    {reviews.map((review) => (
+                      <li key={review.id}>
+                        <ReviewCard review={review} image={image} />
+                      </li>
+                    ))}
+                  </ul>
+                ) : (
+                  <p className="rounded-2xl bg-[#f4efe8] p-4 text-sm text-[#8a7b70]">
+                    Henüz değerlendirme yok.
+                  </p>
+                )
+              ) : current ? (
+                <ReviewCard review={current} image={image} />
+              ) : (
+                <p className="rounded-2xl bg-[#f4efe8] p-4 text-sm text-[#8a7b70]">
+                  Henüz değerlendirme yok.
+                </p>
+              )}
+            </div>
+            {open ? (
+              signedIn ? (
+                <ReviewForm
+                  key={`${ownReview?.rating ?? 0}-${ownReview?.body ?? ""}`}
+                  slug={slug}
+                  initialRating={ownReview?.rating ?? 0}
+                  initialBody={ownReview?.body ?? ""}
+                  editing={ownReview !== null}
+                />
+              ) : (
+                <MemberPrompt text="Yorum ve puan için üye girişi gerekli." />
+              )
+            ) : null}
+            {!open && reviews.length > 1 ? (
+              <div className="mt-3 flex justify-end gap-2">
+                <button
+                  type="button"
+                  aria-label="Önceki yorum"
+                  disabled={index === 0}
+                  onClick={() => setIndex((value) => Math.max(0, value - 1))}
+                  className="grid h-8 w-8 place-items-center rounded-full border border-line text-espresso disabled:opacity-40"
+                >
+                  ‹
+                </button>
+                <button
+                  type="button"
+                  aria-label="Sonraki yorum"
+                  disabled={index >= reviews.length - 1}
+                  onClick={() =>
+                    setIndex((value) => Math.min(reviews.length - 1, value + 1))
+                  }
+                  className="grid h-8 w-8 place-items-center rounded-full border border-line text-espresso disabled:opacity-40"
+                >
+                  ›
+                </button>
+              </div>
+            ) : null}
+          </div>
         </div>
-      </div>
+      )}
 
       {open ? (
         <div id="soru-cevap" className="mt-8 scroll-mt-28 border-t border-line pt-6">
@@ -324,7 +354,7 @@ export function ProductFeedback({
                       <li key={answer.id}>
                         <p className="text-sm text-muted">
                           {formatPersonName(answer.user.name)}
-                          {answer.fromAdmin ? " · Yönetici" : ""} ·{" "}
+                          {answer.fromAdmin ? " · Satıcı" : ""} ·{" "}
                           {day(answer.createdAt)}
                         </p>
                         <p className="mt-1 max-w-2xl text-base leading-7 whitespace-pre-line text-espresso/80">

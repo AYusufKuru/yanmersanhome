@@ -45,28 +45,6 @@ function sniff(bytes: Uint8Array) {
   return null;
 }
 
-let tableReady: Promise<void> | null = null;
-
-function ensureStoredImages() {
-  tableReady ??= (async () => {
-    await prisma.$executeRawUnsafe(`CREATE TABLE IF NOT EXISTS "StoredImage" (
-      "id" TEXT NOT NULL,
-      "name" TEXT NOT NULL,
-      "contentType" TEXT NOT NULL,
-      "bytes" BYTEA NOT NULL,
-      "createdAt" TIMESTAMP(3) NOT NULL DEFAULT CURRENT_TIMESTAMP,
-      CONSTRAINT "StoredImage_pkey" PRIMARY KEY ("id")
-    )`);
-    await prisma.$executeRawUnsafe(
-      `CREATE UNIQUE INDEX IF NOT EXISTS "StoredImage_name_key" ON "StoredImage"("name")`,
-    );
-  })().catch((error: unknown) => {
-    tableReady = null;
-    throw error;
-  });
-  return tableReady;
-}
-
 function uploadName(url: string) {
   if (!url.startsWith("/uploads/")) {
     return null;
@@ -93,7 +71,6 @@ export async function saveUpload(
 
   const filename = `${randomBytes(16).toString("hex")}.${kind}`;
   try {
-    await ensureStoredImages();
     await prisma.storedImage.create({
       data: {
         name: filename,

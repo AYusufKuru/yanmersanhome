@@ -1,3 +1,4 @@
+import { publicName } from "@/lib/format";
 import { prisma } from "@/lib/db";
 
 export type ProductFeedback = {
@@ -132,21 +133,32 @@ export async function getProductConversation(
   ]);
 
   return {
-    reviews,
+    reviews: reviews.map((review) => ({
+      ...review,
+      user: { name: publicName(review.user.name) },
+    })),
     ownReview,
     questions: questions.map((question) => ({
       id: question.id,
       body: question.body,
       createdAt: question.createdAt,
       mine: viewerId !== null && question.user.id === viewerId,
-      user: { name: question.user.name },
+      user: { name: publicName(question.user.name) },
       answers: question.answers.map((answer) => ({
         id: answer.id,
         body: answer.body,
         createdAt: answer.createdAt,
         fromAdmin: answer.user.role === "ADMIN",
-        user: { name: answer.user.name },
-        replies: answer.replies,
+        user: {
+          name:
+            answer.user.role === "ADMIN"
+              ? "Yanmersanhome"
+              : publicName(answer.user.name),
+        },
+        replies: answer.replies.map((reply) => ({
+          ...reply,
+          user: { name: publicName(reply.user.name) },
+        })),
       })),
     })),
   };

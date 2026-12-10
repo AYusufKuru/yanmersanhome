@@ -1,9 +1,16 @@
 "use server";
 
+import { after } from "next/server";
+import { sendOrderMail } from "@/lib/order-mail";
+
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import type { OrderStatus } from "@/generated/prisma/client";
-import { canSetStatus, restoresStock } from "@/lib/admin/order-flow";
+import {
+  canSetStatus,
+  restoresStock,
+  takesStock,
+} from "@/lib/admin/order-flow";
 import {
   orderIssue,
   orderStatusSchema,
@@ -11,28 +18,10 @@ import {
 } from "@/lib/admin/order-schema";
 import { requireAdmin } from "@/lib/auth";
 import { prisma } from "@/lib/db";
+import { restoreOrderStock, takeOrderStock } from "@/lib/order-stock";
 import { orderStatusLabel } from "@/lib/order-status";
 
 export type OrderActionState = { error?: string };
-
-async function restoreStock(
-  tx: Pick<typeof prisma, "orderItem" | "product">,
-  orderId: string,
-) {
-  const items = await tx.orderItem.findMany({
-    where: { orderId },
-    select: { productId: true, quantity: true },
-  });
-  for (const item of items) {
-    if (!item.productId) {
-      continue;
-    }
-    await tx.product.updateMany({
-      where: { id: item.productId },
-      data: { stock: { increment: item.quantity } },
-    });
-  }
-}
 
 async function changeStatus(id: string, status: OrderStatus, note: string) {
   const order = await prisma.order.findUnique({
@@ -69,8 +58,13 @@ async function changeStatus(id: string, status: OrderStatus, note: string) {
       if (moved.count !== 1) {
         throw new Error("stale");
       }
-      if (order.status !== status && restoresStock(status)) {
-        await restoreStock(tx, id);
+      if (takesStock(order.status, status)) {
+        if (!(await takeOrderStock(tx, id))) {
+          throw new Error("stock");
+        }
+      }
+      if (restoresStock(order.status, status)) {
+        await restoreOrderStock(tx, id);
       }
       await tx.orderEvent.create({
         data: { orderId: id, status, note: eventNote },
@@ -79,6 +73,12 @@ async function changeStatus(id: string, status: OrderStatus, note: string) {
   } catch (error) {
     if (error instanceof Error && error.message === "stale") {
       return { error: "Sipariş durumu değişti. Sayfayı yenileyin." };
+    }
+    if (error instanceof Error && error.message === "stock") {
+      return {
+        error:
+          "Siparişteki bir parça satışta değil ya da stoğu yetmiyor. Durum değişmedi.",
+      };
     }
     throw error;
   }
@@ -186,6 +186,9 @@ export async function saveShipment(
     throw error;
   }
 
+  if (shipNow) {
+    after(() => sendOrderMail({ id: parsed.data.id }, "shipped"));
+  }
   revalidatePath("/admin/siparisler");
   revalidatePath("/", "layout");
   redirect(`/admin/siparisler/${parsed.data.id}`);

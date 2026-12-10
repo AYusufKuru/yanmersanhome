@@ -5,7 +5,6 @@ import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import {
   addressSchema,
-  accountIssue,
   customerLoginSchema,
   guestLookupSchema,
   passwordChangeSchema,
@@ -15,17 +14,21 @@ import {
   registerSchema,
 } from "@/lib/account-schema";
 import { rememberAddress } from "@/lib/account";
+import { type FieldErrors, fieldIssues } from "@/lib/field-errors";
 import {
   clearFailedAttempts,
   countRecentFailures,
   createAccountSession,
   destroyAccountSession,
+  endOtherSessions,
   isLoginLocked,
   loginErrorMessage,
   loginLockMessage,
   recordLoginAttempt,
 } from "@/lib/auth";
 import { isUniqueConflict } from "@/lib/admin/labels";
+import { accountCookieName } from "@/lib/account-cookie";
+import { rateLimitMessage, visitorOverLimit } from "@/lib/rate-limit";
 import { prisma } from "@/lib/db";
 import { mailConfigured, sendMail } from "@/lib/mail";
 import {
@@ -43,9 +46,12 @@ import { requireCustomer } from "@/lib/account";
 
 export type AccountState = {
   error?: string;
+  /** Per-field messages ("Boş bırakılamaz." / "Hatalı değer girdiniz."). */
+  fieldErrors?: FieldErrors;
   saved?: boolean;
   sent?: boolean;
   email?: string;
+  redirectTo?: string;
 };
 
 export async function registerCustomer(
@@ -60,18 +66,25 @@ export async function registerCustomer(
     confirmPassword: formData.get("confirmPassword"),
   });
   if (!parsed.success) {
-    return { error: accountIssue(parsed.error) };
+    return fieldIssues(parsed.error, formData);
   }
 
   const { name, email, phone, password } = parsed.data;
+  // Same answer whether or not the address is registered, so the form does
+  // not tell strangers who has an account.
+  const taken =
+    "Bu bilgilerle hesap açılamadı. Hesabınız varsa giriş yapın ya da şifrenizi yenileyin.";
 
   try {
+    if (await visitorOverLimit("kayit", 5, 60 * 60 * 1000)) {
+      return { error: rateLimitMessage, email };
+    }
     const existing = await prisma.user.findUnique({
       where: { email },
       select: { id: true },
     });
     if (existing) {
-      return { error: "Bu e-posta ile hesap var. Giriş yapın.", email };
+      return { error: taken, email };
     }
 
     const user = await prisma.user.create({
@@ -88,7 +101,7 @@ export async function registerCustomer(
   } catch (error) {
     unstable_rethrow(error);
     if (isUniqueConflict(error)) {
-      return { error: "Bu e-posta ile hesap var. Giriş yapın.", email };
+      return { error: taken, email };
     }
     console.error("Müşteri kaydı tamamlanamadı.");
     return { error: "Hesap şu an açılamadı.", email };
@@ -106,7 +119,7 @@ export async function loginCustomer(
     password: formData.get("password"),
   });
   if (!parsed.success) {
-    return { error: accountIssue(parsed.error) };
+    return fieldIssues(parsed.error, formData);
   }
 
   const { email, password } = parsed.data;
@@ -144,7 +157,8 @@ export async function loginCustomer(
     return { error: "Giriş şu an tamamlanamadı.", email };
   }
 
-  redirect("/hesap");
+  // Only a fixed internal target, never a URL taken from the form.
+  redirect(formData.get("sonra") === "odeme" ? "/odeme" : "/hesap");
 }
 
 export async function logoutCustomer() {
@@ -162,7 +176,7 @@ export async function updateProfile(
     phone: formData.get("phone"),
   });
   if (!parsed.success) {
-    return { error: accountIssue(parsed.error) };
+    return fieldIssues(parsed.error, formData);
   }
 
   await prisma.user.update({
@@ -184,7 +198,7 @@ export async function requestPasswordReset(
     email: formData.get("email"),
   });
   if (!parsed.success) {
-    return { error: accountIssue(parsed.error) };
+    return fieldIssues(parsed.error, formData);
   }
 
   const { email } = parsed.data;
@@ -193,6 +207,9 @@ export async function requestPasswordReset(
   }
 
   try {
+    if (await visitorOverLimit("sifre", 5, 60 * 60 * 1000)) {
+      return { error: rateLimitMessage, email };
+    }
     const user = await prisma.user.findUnique({
       where: { email },
       select: { id: true },
@@ -243,7 +260,7 @@ export async function resetPassword(
     confirmPassword: formData.get("confirmPassword"),
   });
   if (!parsed.success) {
-    return { error: accountIssue(parsed.error) };
+    return fieldIssues(parsed.error, formData, ["token"]);
   }
 
   try {
@@ -280,7 +297,7 @@ export async function changePassword(
     confirmPassword: formData.get("confirmPassword"),
   });
   if (!parsed.success) {
-    return { error: accountIssue(parsed.error) };
+    return fieldIssues(parsed.error, formData);
   }
 
   const user = await prisma.user.findUnique({
@@ -299,6 +316,8 @@ export async function changePassword(
     where: { id: customer.id },
     data: { passwordHash: await hashPassword(parsed.data.nextPassword) },
   });
+  // A session someone else may hold must not outlive the old password.
+  await endOtherSessions(customer.id, accountCookieName);
   return { saved: true };
 }
 
@@ -316,7 +335,22 @@ export async function createAddress(
     postalCode: formData.get("postalCode"),
   });
   if (!parsed.success) {
-    return { error: accountIssue(parsed.error) };
+    return fieldIssues(parsed.error, formData);
+  }
+
+  const id = formData.get("id");
+  if (typeof id === "string" && id) {
+    // Editing: only the signed-in customer's own address can change.
+    const changed = await prisma.address.updateMany({
+      where: { id, userId: customer.id },
+      data: { ...parsed.data, postalCode: parsed.data.postalCode || null },
+    });
+    if (changed.count !== 1) {
+      return { error: "Adres bulunamadı." };
+    }
+    revalidatePath("/hesap");
+    revalidatePath("/odeme");
+    return { saved: true };
   }
 
   const count = await prisma.address.count({ where: { userId: customer.id } });
@@ -351,7 +385,11 @@ export async function lookupGuestOrder(
     email: formData.get("email"),
   });
   if (!parsed.success) {
-    return { error: accountIssue(parsed.error) };
+    return fieldIssues(parsed.error, formData);
+  }
+
+  if (await visitorOverLimit("siparis-ara", 10, 15 * 60 * 1000)) {
+    return { error: rateLimitMessage };
   }
 
   const order = await prisma.order.findFirst({
@@ -362,5 +400,6 @@ export async function lookupGuestOrder(
     return { error: "Bu numara ve e-posta ile sipariş yok." };
   }
 
-  redirect(`/siparis/${order.lookupToken}`);
+  // Opened with a full page load by the form (secret token in the URL).
+  return { redirectTo: `/siparis/${order.lookupToken}` };
 }

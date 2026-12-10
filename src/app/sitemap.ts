@@ -9,23 +9,43 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
     }),
     prisma.product.findMany({
       where: { status: "ACTIVE" },
-      select: { slug: true, updatedAt: true },
+      select: {
+        slug: true,
+        updatedAt: true,
+        images: {
+          orderBy: { sortOrder: "asc" },
+          take: 5,
+          select: { url: true },
+        },
+      },
     }),
   ]);
+  const newest = [...categories, ...products].reduce<Date | undefined>(
+    (latest, row) =>
+      !latest || row.updatedAt > latest ? row.updatedAt : latest,
+    undefined,
+  );
 
   return [
     {
       url: absoluteUrl("/"),
+      lastModified: newest,
       changeFrequency: "daily",
       priority: 1,
     },
-    ...["/hakkimizda", "/teslimat-iade", "/gizlilik", "/mesafeli-satis"].map(
-      (path) => ({
-        url: absoluteUrl(path),
-        changeFrequency: "yearly" as const,
-        priority: 0.3,
-      }),
-    ),
+    ...[
+      "/iletisim",
+      "/hakkimizda",
+      "/teslimat-iade",
+      "/gizlilik",
+      "/kvkk",
+      "/on-bilgilendirme",
+      "/mesafeli-satis",
+    ].map((path) => ({
+      url: absoluteUrl(path),
+      changeFrequency: "yearly" as const,
+      priority: 0.3,
+    })),
     ...categories.map((category) => ({
       url: absoluteUrl(`/kategori/${category.slug}`),
       lastModified: category.updatedAt,
@@ -37,6 +57,7 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
       lastModified: product.updatedAt,
       changeFrequency: "weekly" as const,
       priority: 0.8,
+      images: product.images.map((image) => absoluteUrl(image.url)),
     })),
   ];
 }

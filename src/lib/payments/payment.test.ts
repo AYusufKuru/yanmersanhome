@@ -91,16 +91,41 @@ describe("ödeme tutarı ve imza", () => {
   });
 });
 
+describe("sağlayıcı seçimi", () => {
+  it("üretimde ayar yoksa test ödemesine düşmez", () => {
+    const env = process.env as Record<string, string | undefined>;
+    const before = { node: env.NODE_ENV, provider: env.PAYMENT_PROVIDER };
+    delete env.PAYMENT_PROVIDER;
+    env.NODE_ENV = "production";
+    try {
+      assert.equal(activeProvider(), "iyzico");
+      env.PAYMENT_PROVIDER = "mock";
+      assert.equal(activeProvider(), "mock");
+    } finally {
+      env.NODE_ENV = before.node;
+      if (before.provider === undefined) {
+        delete env.PAYMENT_PROVIDER;
+      } else {
+        env.PAYMENT_PROVIDER = before.provider;
+      }
+    }
+  });
+});
+
 describe("canlı çekim", () => {
-  it("anahtar olsa da çekim yapmaz", () => {
+  it("iyzico anahtarla açılır, PayTR kapalı kalır", () => {
     assert.equal(activeProvider(), "mock");
     assert.equal(liveChargeClosed(), null);
 
     process.env.PAYMENT_PROVIDER = "iyzico";
-    process.env.IYZICO_API_KEY = "key";
-    process.env.IYZICO_SECRET_KEY = "secret";
+    delete process.env.IYZICO_API_KEY;
+    delete process.env.IYZICO_SECRET_KEY;
     assert.equal(iyzicoCharge().ok, false);
     assert.match(liveChargeClosed() ?? "", /Canlı çekim kapalı/);
+    process.env.IYZICO_API_KEY = "key";
+    process.env.IYZICO_SECRET_KEY = "secret";
+    assert.equal(iyzicoCharge().ok, true);
+    assert.equal(liveChargeClosed(), null);
 
     process.env.PAYMENT_PROVIDER = "paytr";
     process.env.PAYTR_MERCHANT_ID = "1";

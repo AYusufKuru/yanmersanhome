@@ -5,11 +5,14 @@ import { cookies } from "next/headers";
 import { connection } from "next/server";
 import { redirect } from "next/navigation";
 import { prisma } from "@/lib/db";
+import { clientIp } from "@/lib/rate-limit";
 import { accountCookieName, accountMaxAgeSeconds } from "@/lib/account-cookie";
 import { sessionCookieName, sessionMaxAgeSeconds } from "@/lib/session-cookie";
 
 const lockWindowMs = 15 * 60 * 1000;
 const maxFailures = 5;
+/** Failures from one address across all e-mails before it is locked too. */
+const maxAddressFailures = 30;
 
 export type AdminUser = {
   id: string;
@@ -37,11 +40,23 @@ function hashToken(token: string) {
   return createHash("sha256").update(`${authSecret()}.${token}`).digest("hex");
 }
 
+/**
+ * Failures that count toward a lock for this visitor. The lock is per e-mail
+ * and address, so nobody can lock another person out from elsewhere; an
+ * address that fails across many e-mails is locked as a whole.
+ */
 export async function countRecentFailures(email: string) {
   const since = new Date(Date.now() - lockWindowMs);
-  return prisma.loginAttempt.count({
-    where: { email, success: false, createdAt: { gte: since } },
-  });
+  const ip = await clientIp();
+  const [forEmail, forAddress] = await Promise.all([
+    prisma.loginAttempt.count({
+      where: { email, ip, success: false, createdAt: { gte: since } },
+    }),
+    prisma.loginAttempt.count({
+      where: { ip, success: false, createdAt: { gte: since } },
+    }),
+  ]);
+  return forAddress >= maxAddressFailures ? maxFailures : forEmail;
 }
 
 export function isLoginLocked(failures: number) {
@@ -54,12 +69,26 @@ export const loginLockMessage =
 export const loginErrorMessage = "E-posta veya şifre hatalı.";
 
 export async function recordLoginAttempt(email: string, success: boolean) {
-  await prisma.loginAttempt.create({ data: { email, success } });
+  await prisma.loginAttempt.create({
+    data: { email, success, ip: await clientIp() },
+  });
 }
 
 export async function clearFailedAttempts(email: string) {
   await prisma.loginAttempt.deleteMany({
-    where: { email, success: false },
+    where: { email, ip: await clientIp(), success: false },
+  });
+}
+
+/** Ends every session of the user except the one making this request. */
+export async function endOtherSessions(userId: string, cookieName: string) {
+  const jar = await cookies();
+  const token = jar.get(cookieName)?.value;
+  await prisma.session.deleteMany({
+    where: {
+      userId,
+      ...(token ? { tokenHash: { not: hashToken(token) } } : {}),
+    },
   });
 }
 

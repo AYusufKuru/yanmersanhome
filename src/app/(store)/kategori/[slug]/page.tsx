@@ -3,12 +3,42 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { ProductGrid } from "@/components/storefront/product-grid";
 import { JsonLd } from "@/components/storefront/json-ld";
-import { categoryLabel, getStoreCategory } from "@/lib/catalog";
+import { getStoreCategory, type StoreProduct } from "@/lib/catalog";
+import { buildDescription, clipDescription, pageMetadata } from "@/lib/seo";
 import { absoluteUrl } from "@/lib/site";
 
 type CategoryPageProps = {
   params: Promise<{ slug: string }>;
+  searchParams: Promise<{ sirala?: string | string[] }>;
 };
+
+const sortOptions = [
+  { value: "", label: "Önerilen" },
+  { value: "fiyat-artan", label: "Fiyat (artan)" },
+  { value: "fiyat-azalan", label: "Fiyat (azalan)" },
+  { value: "ad", label: "Ada göre" },
+] as const;
+
+function sortProducts(products: StoreProduct[], sort: string) {
+  const inStock = (product: StoreProduct) => Number(product.stock > 0);
+  const sorted = [...products];
+  if (sort === "fiyat-artan" || sort === "fiyat-azalan") {
+    const direction = sort === "fiyat-artan" ? 1 : -1;
+    // Sold-out items stay at the end whatever the order.
+    sorted.sort(
+      (left, right) =>
+        inStock(right) - inStock(left) ||
+        direction * (left.price - right.price),
+    );
+  } else if (sort === "ad") {
+    sorted.sort(
+      (left, right) =>
+        inStock(right) - inStock(left) ||
+        left.name.localeCompare(right.name, "tr"),
+    );
+  }
+  return sorted;
+}
 
 export const instant = false;
 
@@ -18,25 +48,46 @@ export async function generateMetadata({
   const { slug } = await params;
   const page = await getStoreCategory(slug);
   if (!page) {
-    return { title: "Bölüm" };
+    return {
+      title: "Sayfa bulunamadı",
+      robots: { index: false, follow: true },
+    };
   }
-  const title = page.category.seoTitle || page.category.name;
-  const description =
-    page.category.seoDescription || page.category.description || undefined;
-  return {
-    title,
-    description,
-    alternates: { canonical: `/kategori/${slug}` },
-    openGraph: { title, description, url: `/kategori/${slug}` },
-  };
+  const { category, products } = page;
+  const cover = products.find((product) => product.image);
+  return pageMetadata({
+    title: category.seoTitle || category.name,
+    description: category.seoDescription
+      ? clipDescription(category.seoDescription)
+      : buildDescription([
+          category.description,
+          `Yanmersanhome ${category.name} koleksiyonu: ${products.length} ürün, KDV dahil fiyatlarla.`,
+          products
+            .slice(0, 3)
+            .map((product) => product.name)
+            .join(", "),
+        ]),
+    path: `/kategori/${slug}`,
+    image: cover?.image
+      ? { url: cover.image, alt: cover.imageAlt || cover.name }
+      : null,
+  });
 }
 
-export default async function CategoryPage({ params }: CategoryPageProps) {
+export default async function CategoryPage({
+  params,
+  searchParams,
+}: CategoryPageProps) {
   const { slug } = await params;
   const page = await getStoreCategory(slug);
   if (!page) {
     notFound();
   }
+  const raw = (await searchParams).sirala;
+  const requested = Array.isArray(raw) ? raw[0] : raw;
+  const sort =
+    sortOptions.find((option) => option.value === requested)?.value ?? "";
+  const products = sortProducts(page.products, sort);
 
   return (
     <section className="mx-auto max-w-7xl px-4 py-8 sm:px-6 sm:py-12">
@@ -61,15 +112,20 @@ export default async function CategoryPage({ params }: CategoryPageProps) {
         }}
       />
       <div className="surface-panel rounded-[2rem] px-6 py-10 sm:px-10 sm:py-14">
-        <nav aria-label="Konum" className="text-sm text-espresso/70">
-          <Link href="/" className="hover:text-espresso">
-            Ana sayfa
-          </Link>
+        <nav aria-label="Konum" className="text-sm text-espresso/75">
+          <ol className="flex flex-wrap items-center gap-1.5">
+            <li>
+              <Link href="/" className="hover:text-espresso hover:underline">
+                Ana sayfa
+              </Link>
+            </li>
+            <li aria-hidden="true">›</li>
+            <li aria-current="page" className="text-espresso">
+              {page.category.name}
+            </li>
+          </ol>
         </nav>
-        <p className="mt-5 text-sm tracking-[0.18em] text-coffee uppercase">
-          {categoryLabel(page.category.name)}
-        </p>
-        <h1 className="font-display mt-3 text-4xl text-espresso sm:text-5xl">
+        <h1 className="font-display mt-4 text-4xl text-espresso sm:text-5xl">
           {page.category.name}
         </h1>
         {page.category.description ? (
@@ -77,10 +133,32 @@ export default async function CategoryPage({ params }: CategoryPageProps) {
             {page.category.description}
           </p>
         ) : null}
-        {page.products.length > 0 ? (
-          <div className="mt-12">
-            <ProductGrid products={page.products} />
-          </div>
+        {products.length > 0 ? (
+          <>
+            <div className="mt-10 flex flex-wrap items-center justify-between gap-3 border-y border-line py-3 text-sm">
+              <p className="text-espresso/80">{products.length} ürün</p>
+              <nav aria-label="Sıralama" className="flex flex-wrap gap-1.5">
+                {sortOptions.map((option) => (
+                  <Link
+                    key={option.value}
+                    href={
+                      option.value
+                        ? `/kategori/${page.category.slug}?sirala=${option.value}`
+                        : `/kategori/${page.category.slug}`
+                    }
+                    scroll={false}
+                    aria-current={sort === option.value ? "true" : undefined}
+                    className="rounded-full border border-line bg-card px-3 py-1.5 text-espresso/80 hover:border-espresso aria-[current]:border-espresso aria-[current]:bg-espresso aria-[current]:text-background"
+                  >
+                    {option.label}
+                  </Link>
+                ))}
+              </nav>
+            </div>
+            <div className="mt-8">
+              <ProductGrid products={products} showCategory={false} />
+            </div>
+          </>
         ) : (
           <p className="mt-12 text-lg text-espresso/80">
             Bu bölümde henüz yayındaki ürün yok.

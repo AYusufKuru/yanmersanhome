@@ -1,3 +1,4 @@
+import { redirect } from "next/navigation";
 import type { Metadata } from "next";
 import Link from "next/link";
 import {
@@ -8,19 +9,25 @@ import {
   ProfileForm,
   RegisterForm,
 } from "@/components/storefront/account-forms";
-import { AccountTabs, type AccountTab } from "@/components/storefront/account-tabs";
+import {
+  AccountTabs,
+  type AccountTab,
+} from "@/components/storefront/account-tabs";
 import { GuestGate, type GuestTab } from "@/components/storefront/guest-gate";
 import { deleteAddress } from "@/app/(store)/hesap/actions";
 import { getCustomer, listAddresses } from "@/lib/account";
 import { prisma } from "@/lib/db";
 import { formatDate, formatPersonName, formatPrice } from "@/lib/format";
-import { orderStatusLabel } from "@/lib/order-status";
+import { customerStatusLabel } from "@/lib/order-status";
 
 export const metadata: Metadata = { title: "Hesap" };
 export const instant = false;
 
 type AccountPageProps = {
-  searchParams: Promise<{ bolum?: string | string[] }>;
+  searchParams: Promise<{
+    bolum?: string | string[];
+    sonra?: string | string[];
+  }>;
 };
 
 function accountTab(value: string | string[] | undefined): AccountTab {
@@ -33,15 +40,20 @@ function accountTab(value: string | string[] | undefined): AccountTab {
 
 function guestTab(value: string | string[] | undefined): GuestTab {
   const tab = Array.isArray(value) ? value[0] : value;
-  if (tab === "giris" || tab === "kayit") {
+  // Sign-in is the default tab; old ?bolum=giris links still land on it.
+  if (tab === "misafir" || tab === "kayit") {
     return tab;
   }
-  return "misafir";
+  return "giris";
 }
 
 export default async function AccountPage({ searchParams }: AccountPageProps) {
-  const { bolum } = await searchParams;
+  const { bolum, sonra } = await searchParams;
   const customer = await getCustomer();
+  const fromCheckout = sonra === "odeme";
+  if (customer && fromCheckout) {
+    redirect("/odeme");
+  }
   const orders = customer
     ? await prisma.order.findMany({
         where: { userId: customer.id },
@@ -53,6 +65,7 @@ export default async function AccountPage({ searchParams }: AccountPageProps) {
           status: true,
           total: true,
           createdAt: true,
+          payment: { select: { provider: true } },
         },
       })
     : [];
@@ -92,8 +105,11 @@ export default async function AccountPage({ searchParams }: AccountPageProps) {
                               </span>
                             </span>
                             <span className="text-espresso/80">
-                              {orderStatusLabel[order.status]} ·{" "}
-                              {formatPrice(Number(order.total.toString()))}
+                              {customerStatusLabel(
+                                order.status,
+                                order.payment?.provider,
+                              )}{" "}
+                              · {formatPrice(Number(order.total.toString()))}
                             </span>
                           </Link>
                         </li>
@@ -124,9 +140,20 @@ export default async function AccountPage({ searchParams }: AccountPageProps) {
                             {address.line}, {address.district} / {address.city}
                             {address.postalCode ? ` ${address.postalCode}` : ""}
                           </p>
+                          <details className="mt-2 group">
+                            <summary className="inline cursor-pointer text-sm text-coffee underline-offset-4 hover:underline">
+                              Düzenle
+                            </summary>
+                            <div className="mt-3">
+                              <AddressForm address={address} />
+                            </div>
+                          </details>
                           <form action={deleteAddress} className="mt-2">
                             <input type="hidden" name="id" value={address.id} />
-                            <button type="submit" className="text-sm text-danger">
+                            <button
+                              type="submit"
+                              className="text-sm text-danger"
+                            >
                               Sil
                             </button>
                           </form>
@@ -197,13 +224,19 @@ export default async function AccountPage({ searchParams }: AccountPageProps) {
                   <h1 className="font-display text-2xl text-espresso">
                     Giriş yap
                   </h1>
-                  <CustomerLoginForm />
+                  {fromCheckout ? (
+                    <p className="mt-2 text-sm text-espresso/80">
+                      Giriş yaptıktan sonra siparişinize kaldığınız yerden devam
+                      edersiniz.
+                    </p>
+                  ) : null}
+                  <CustomerLoginForm backToCheckout={fromCheckout} />
                 </>
               }
               register={
                 <>
                   <h1 className="font-display text-2xl text-espresso">
-                    Hesap aç
+                    Hesap oluştur
                   </h1>
                   <p className="mt-2 text-base leading-6 text-espresso/80">
                     Şifre en az 8 karakter olmalı, bir harf ve bir rakam

@@ -11,20 +11,24 @@ export function formatPersonName(value: string) {
     .join(" ");
 }
 
+/**
+ * Name shown publicly on reviews and questions: first name and the initial
+ * of the last name ("Ayşe K."), so full names are not published.
+ */
+export function publicName(value: string) {
+  const parts = formatPersonName(value).split(" ").filter(Boolean);
+  if (parts.length < 2) {
+    return parts[0] ?? "";
+  }
+  const last = parts.at(-1) ?? "";
+  return `${parts[0]} ${last.charAt(0)}.`;
+}
+
 export function formatDate(value: Date) {
   return new Intl.DateTimeFormat("tr-TR", {
     dateStyle: "medium",
     timeStyle: "short",
   }).format(value);
-}
-
-export function formatLira(value: number) {
-  const whole = Math.abs(value - Math.round(value)) < 0.001;
-  const formatted = new Intl.NumberFormat("tr-TR", {
-    minimumFractionDigits: whole ? 0 : 2,
-    maximumFractionDigits: whole ? 0 : 2,
-  }).format(value);
-  return `${formatted} TL`;
 }
 
 export function formatPrice(value: number) {
@@ -35,4 +39,10 @@ export function formatPrice(value: number) {
     minimumFractionDigits: whole ? 0 : 2,
     maximumFractionDigits: whole ? 0 : 2,
   }).format(value);
+}
+
+/** "120 x 60" → "120 × 60 cm"; other labels unchanged. */
+export function formatSize(label: string) {
+  const match = /^\s*(\d+)\s*[x×]\s*(\d+)\s*(cm)?\s*$/i.exec(label);
+  return match ? `${match[1]} × ${match[2]} cm` : label;
 }

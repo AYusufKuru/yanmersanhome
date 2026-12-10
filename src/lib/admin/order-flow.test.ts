@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
-import { canSetStatus, restoresStock } from "./order-flow";
+import { canSetStatus, restoresStock, takesStock } from "./order-flow";
 
 describe("sipariş durumu", () => {
   it("yalnızca ileri gider", () => {
@@ -32,9 +32,22 @@ describe("sipariş durumu", () => {
     assert.equal(canSetStatus("DELIVERED", "REFUNDED"), true);
   });
 
-  it("iptal ve iade stoku geri alır", () => {
-    assert.equal(restoresStock("CANCELLED"), true);
-    assert.equal(restoresStock("REFUNDED"), true);
-    assert.equal(restoresStock("SHIPPED"), false);
+  it("ödenmiş siparişin iptali ve iadesi stoku geri alır", () => {
+    assert.equal(restoresStock("PAID", "CANCELLED"), true);
+    assert.equal(restoresStock("PREPARING", "CANCELLED"), true);
+    assert.equal(restoresStock("DELIVERED", "REFUNDED"), true);
+    assert.equal(restoresStock("PAID", "SHIPPED"), false);
+  });
+
+  it("ödenmemiş sipariş stok tutmaz, iptali stoku artırmaz", () => {
+    assert.equal(restoresStock("PENDING", "CANCELLED"), false);
+  });
+
+  it("stok yalnızca ödeme yoluna geçerken düşer", () => {
+    assert.equal(takesStock("PENDING", "PAID"), true);
+    assert.equal(takesStock("PENDING", "PREPARING"), true);
+    assert.equal(takesStock("PENDING", "CANCELLED"), false);
+    assert.equal(takesStock("PAID", "PREPARING"), false);
+    assert.equal(takesStock("PAID", "PAID"), false);
   });
 });

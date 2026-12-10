@@ -24,6 +24,15 @@ export function canSetStatus(from: OrderStatus, to: OrderStatus) {
   return forward.indexOf(to) > forward.indexOf(from);
 }
 
-export function restoresStock(to: OrderStatus) {
-  return to === "CANCELLED" || to === "REFUNDED";
+// Stock is held only while an order is on the paid track (PAID onwards).
+const holdsStock: OrderStatus[] = ["PAID", "PREPARING", "SHIPPED", "DELIVERED"];
+
+/** Leaving PENDING for the paid track takes stock (e.g. admin marks paid). */
+export function takesStock(from: OrderStatus, to: OrderStatus) {
+  return from === "PENDING" && holdsStock.includes(to);
+}
+
+/** Cancelling or refunding an order that held stock gives it back. */
+export function restoresStock(from: OrderStatus, to: OrderStatus) {
+  return holdsStock.includes(from) && (to === "CANCELLED" || to === "REFUNDED");
 }

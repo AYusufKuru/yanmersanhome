@@ -1,3 +1,4 @@
+import { cache } from "react";
 import "server-only";
 
 import { randomBytes } from "node:crypto";
@@ -8,9 +9,15 @@ import { prisma } from "@/lib/db";
 import { cartCookieName, cartMaxAgeSeconds } from "@/lib/cart-cookie";
 import { emptyCart, type CartView, type CartViewLine } from "@/lib/cart-view";
 import { offerLabel, offersForProducts } from "@/lib/offer";
+import { siteSettings } from "@/lib/legal-identity";
 import { lira, quoteCart, type QuoteCoupon } from "@/lib/quote";
 import { savedProductIds } from "@/lib/wishlist";
-import { resolveSize, unitLiraFromLabel, type AreaRates } from "@/lib/size-price";
+import {
+  isMadeToOrder,
+  resolveSize,
+  unitLiraFromLabel,
+  type AreaRates,
+} from "@/lib/size-price";
 
 const maxQuantity = 99;
 
@@ -111,10 +118,7 @@ const cartInclude = {
 };
 
 async function shippingSettings() {
-  const settings = await prisma.siteSetting.findUnique({
-    where: { id: "default" },
-    select: { shippingFee: true, freeShippingLimit: true },
-  });
+  const settings = await siteSettings();
   return {
     shippingFeeKurus: settings ? toKurus(settings.shippingFee) : 0,
     freeShippingLimitKurus: settings?.freeShippingLimit
@@ -201,6 +205,7 @@ async function toView(cart: LoadedCart | null): Promise<CartView> {
       imageAlt: image?.alt || item.product.name,
       unitPrice: lira(lineUnitKurus(item.product, item.sizeLabel)),
       sizeLabel: item.sizeLabel,
+      madeToOrder: isMadeToOrder(item.sizeLabel, areaRates(item.product)),
       quantity: priced?.quantity ?? 0,
       lineTotal: lira(priced?.lineKurus ?? 0),
       stock: item.product.stock,
@@ -222,6 +227,11 @@ async function toView(cart: LoadedCart | null): Promise<CartView> {
     couponCode: cart.coupon?.code ?? null,
     couponMessage: cart.coupon ? quoted.couponMessage : null,
     offerNote: offerNotes.size > 0 ? [...offerNotes].join(" · ") : null,
+    shippingRate: lira(shipping.shippingFeeKurus),
+    freeShippingLimit:
+      shipping.freeShippingLimitKurus === null
+        ? null
+        : lira(shipping.freeShippingLimitKurus),
   };
 }
 
@@ -247,11 +257,14 @@ export async function getFreeShippingLimit() {
   return Number.isFinite(amount) && amount > 0 ? amount : null;
 }
 
-export async function getCartView() {
+async function loadCartView() {
   const jar = await cookies();
   const cart = await loadCart(jar.get(cartCookieName)?.value ?? null);
   return toView(cart);
 }
+
+// Deduplicated within one request (layout, metadata and page share it).
+export const getCartView = cache(loadCartView);
 
 async function writeCartCookie(token: string) {
   const jar = await cookies();

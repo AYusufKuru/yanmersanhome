@@ -1,5 +1,7 @@
 import type { Metadata } from "next";
 import { CouponForm } from "@/components/admin/coupon-form";
+import { ConfirmDelete } from "@/components/admin/confirm-delete";
+import { Panel } from "@/components/admin/admin-ui";
 import { deleteCoupon, setCouponActive } from "./actions";
 import { requireAdmin } from "@/lib/auth";
 import { prisma } from "@/lib/db";
@@ -36,9 +38,9 @@ export default async function CouponsPage({ searchParams }: CouponsPageProps) {
   });
 
   return (
-    <section className="mx-auto grid w-full max-w-5xl gap-10 px-4 py-8 sm:px-6 lg:grid-cols-2">
+    <section className="mx-auto grid w-full max-w-6xl gap-10 px-4 py-6 sm:py-8 sm:px-6 lg:grid-cols-2">
       <div>
-        <h1 className="font-display text-4xl text-espresso">Kuponlar</h1>
+        <h1 className="font-display text-3xl text-espresso">Kuponlar</h1>
         <p className="mt-3 text-sm leading-6 text-muted">
           İndirim sepet tutarı üzerinden sunucuda hesaplanır.
         </p>
@@ -54,7 +56,7 @@ export default async function CouponsPage({ searchParams }: CouponsPageProps) {
             {coupons.map((coupon) => (
               <li
                 key={coupon.id}
-                className="rounded-2xl border border-line bg-card px-4 py-3 shadow-[0_12px_30px_-26px_rgba(74,52,38,0.9)]"
+                className="rounded-xl border border-line bg-card px-4 py-3"
               >
                 <p className="text-base text-espresso">{coupon.code}</p>
                 <p className="mt-1 text-sm text-muted">
@@ -79,32 +81,26 @@ export default async function CouponsPage({ searchParams }: CouponsPageProps) {
                     />
                     <button
                       type="submit"
-                      className="inline-flex h-11 items-center rounded-full border border-line px-4 text-sm text-espresso"
+                      className="inline-flex h-10 items-center rounded-lg border border-line px-4 text-sm text-espresso"
                     >
                       {coupon.active ? "Pasifleştir" : "Aktifleştir"}
                     </button>
                   </form>
-                  <form action={deleteCoupon}>
-                    <input type="hidden" name="id" value={coupon.id} />
-                    <button
-                      type="submit"
-                      className="inline-flex h-11 items-center rounded-full border border-danger px-4 text-sm text-danger"
-                    >
-                      Sil
-                    </button>
-                  </form>
+                  <ConfirmDelete
+                    action={deleteCoupon}
+                    id={coupon.id}
+                    title="Kupon silinsin mi?"
+                    text="Kupon kalıcı olarak silinir. Kullanılmış bir kupon silinmez; onu pasifleştirin."
+                  />
                 </div>
               </li>
             ))}
           </ul>
         )}
       </div>
-      <div>
-        <h2 className="font-display text-2xl text-espresso">Yeni kupon</h2>
-        <div className="mt-6">
-          <CouponForm />
-        </div>
-      </div>
+      <Panel title="Yeni kupon" className="self-start">
+        <CouponForm />
+      </Panel>
     </section>
   );
 }

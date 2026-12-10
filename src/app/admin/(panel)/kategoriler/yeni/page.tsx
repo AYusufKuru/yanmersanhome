@@ -1,5 +1,5 @@
 import type { Metadata } from "next";
-import Link from "next/link";
+import { PageHeader } from "@/components/admin/admin-ui";
 import { createCategory } from "@/app/admin/(panel)/kategoriler/actions";
 import { CategoryForm } from "@/components/admin/category-form";
 import { requireAdmin } from "@/lib/auth";
@@ -16,17 +16,11 @@ export default async function NewCategoryPage() {
   });
 
   return (
-    <section className="mx-auto w-full max-w-5xl px-4 py-8 sm:px-6">
-      <Link
-        href="/admin/kategoriler"
-        className="inline-flex h-9 items-center gap-2 rounded-full border border-line bg-card px-3 text-sm text-espresso"
-      >
-        <span aria-hidden="true">←</span>
-        Kategorilere dön
-      </Link>
-      <h1 className="font-display mt-5 text-4xl text-espresso">
-        Yeni kategori
-      </h1>
+    <section className="mx-auto w-full max-w-6xl px-4 py-6 sm:py-8 sm:px-6">
+      <PageHeader
+        back={{ href: "/admin/kategoriler", label: "Kategoriler" }}
+        title={"Yeni kategori"}
+      />
       <CategoryForm
         action={createCategory}
         parents={parents}

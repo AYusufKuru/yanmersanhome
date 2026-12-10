@@ -1,10 +1,11 @@
 "use client";
 
 import { useActionState } from "react";
+import { submitKeepingValues } from "@/components/admin/confirm-delete";
 import { createOffer } from "@/app/admin/(panel)/teklifler/actions";
 
 const inputClass =
-  "mt-2 h-12 w-full rounded-2xl border border-line bg-card px-4 text-base text-espresso outline-none";
+  "mt-2 h-10 w-full rounded-lg border border-line bg-card px-3 text-base sm:text-sm text-espresso outline-none focus:border-coffee focus:ring-2 focus:ring-coffee/15";
 
 export function OfferForm({
   products,
@@ -14,7 +15,11 @@ export function OfferForm({
   const [state, action, pending] = useActionState(createOffer, {});
 
   return (
-    <form action={action} className="grid gap-4">
+    <form
+      action={action}
+      onSubmit={(event) => submitKeepingValues(event, action)}
+      className="grid gap-4"
+    >
       {state.error ? (
         <p role="alert" className="text-sm text-danger">
           {state.error}
@@ -49,7 +54,7 @@ export function OfferForm({
         {products.length === 0 ? (
           <p className="mt-2 text-sm text-muted">Önce bir ürün ekleyin.</p>
         ) : (
-          <div className="mt-2 max-h-64 space-y-2 overflow-y-auto rounded-2xl border border-line bg-card p-3">
+          <div className="mt-2 max-h-64 space-y-2 overflow-y-auto rounded-xl border border-line bg-card p-3">
             {products.map((product) => (
               <label
                 key={product.id}
@@ -77,7 +82,7 @@ export function OfferForm({
       <button
         type="submit"
         disabled={pending || products.length === 0}
-        className="inline-flex h-12 items-center justify-center rounded-full bg-coffee px-5 text-sm text-background disabled:opacity-60"
+        className="inline-flex h-10 items-center justify-center rounded-lg bg-espresso font-medium hover:bg-coffee px-5 text-sm text-background disabled:opacity-60"
       >
         {pending ? "Kaydediliyor" : "Teklifi kaydet"}
       </button>

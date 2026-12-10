@@ -1,5 +1,5 @@
 import type { Metadata } from "next";
-import Link from "next/link";
+import { PageHeader } from "@/components/admin/admin-ui";
 import { notFound } from "next/navigation";
 import {
   deleteProduct,
@@ -37,17 +37,11 @@ export default async function EditProductPage({
   }
 
   return (
-    <section className="mx-auto w-full max-w-5xl px-4 py-8 sm:px-6">
-      <Link
-        href="/admin/urunler"
-        className="inline-flex h-9 items-center gap-2 rounded-full border border-line bg-card px-3 text-sm text-espresso"
-      >
-        <span aria-hidden="true">←</span>
-        Ürünlere dön
-      </Link>
-      <h1 className="font-display mt-5 text-4xl text-espresso">
-        {product.name}
-      </h1>
+    <section className="mx-auto w-full max-w-6xl px-4 py-6 sm:py-8 sm:px-6">
+      <PageHeader
+        back={{ href: "/admin/urunler", label: "Ürünler" }}
+        title={product.name}
+      />
       <ProductForm
         action={updateProduct.bind(null, product.id)}
         categories={categories}
@@ -65,9 +59,6 @@ export default async function EditProductPage({
           areaIncrease: moneyInput(product.areaIncrease),
           areaDecrease: moneyInput(product.areaDecrease),
           price: moneyInput(product.price),
-          compareAtPrice: product.compareAtPrice
-            ? moneyInput(product.compareAtPrice)
-            : "",
           sku: product.sku,
           stock: product.stock,
           status: product.status,

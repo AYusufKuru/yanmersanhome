@@ -2,21 +2,18 @@
 
 import { useActionState, useEffect } from "react";
 import { addToCart } from "@/app/(store)/sepet/actions";
-import { WishlistButton } from "@/components/storefront/wishlist-button";
 import { track } from "@/lib/analytics";
 
 export function AddToCart({
   slug,
   stock,
   price,
-  saved,
   formId,
   quantity,
 }: {
   slug: string;
   stock: number;
   price: number;
-  saved: boolean;
   formId: string;
   quantity: number;
 }) {
@@ -65,9 +62,6 @@ export function AddToCart({
           HEMEN AL
         </button>
       </form>
-      <div className="mt-3 flex justify-end">
-        <WishlistButton slug={slug} saved={saved} variant="text" />
-      </div>
       {state.error ? (
         <p role="alert" className="mt-2 text-sm text-danger">
           {state.error}

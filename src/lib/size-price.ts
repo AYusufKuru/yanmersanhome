@@ -83,6 +83,19 @@ export function resolveSize(
   };
 }
 
+/**
+ * A line whose size differs from the product's standard size is cut to the
+ * buyer's measurements: made to order, so no right of withdrawal (Mesafeli
+ * Sözleşmeler Yönetmeliği m.15). Standard-size lines ship from stock.
+ */
+export function isMadeToOrder(label: string, rates: AreaRates) {
+  const dims = parseCustomDimensions(label);
+  if (!dims || "error" in dims) {
+    return false;
+  }
+  return dims.width !== rates.defaultWidth || dims.height !== rates.defaultHeight;
+}
+
 export function unitLiraFromLabel(base: number, label: string, rates: AreaRates) {
   const dims = parseCustomDimensions(label);
   if (!dims || "error" in dims) {

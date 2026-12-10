@@ -1,3 +1,4 @@
+import { cache } from "react";
 import "server-only";
 
 import { randomBytes } from "node:crypto";
@@ -18,6 +19,8 @@ export type WishlistLine = {
   price: number;
   stock: number;
   available: boolean;
+  /** Listed but out of stock: a back-in-stock alert makes sense. */
+  soldOut: boolean;
 };
 
 const itemSelect = {
@@ -71,22 +74,25 @@ async function currentToken() {
   return jar.get(wishlistCookieName)?.value ?? null;
 }
 
+// Read-only views share one load per request; mutations read fresh.
+const currentWishlist = cache(async () => loadWishlist(await currentToken()));
+
 function refreshWishlist() {
   revalidatePath("/", "layout");
 }
 
 export async function getWishlistCount() {
-  const wishlist = await loadWishlist(await currentToken());
+  const wishlist = await currentWishlist();
   return wishlist?.items.length ?? 0;
 }
 
 export async function savedProductIds() {
-  const wishlist = await loadWishlist(await currentToken());
+  const wishlist = await currentWishlist();
   return new Set(wishlist?.items.map((item) => item.product.id) ?? []);
 }
 
 export async function wishlistHas(productId: string) {
-  const wishlist = await loadWishlist(await currentToken());
+  const wishlist = await currentWishlist();
   if (!wishlist) {
     return false;
   }
@@ -94,7 +100,7 @@ export async function wishlistHas(productId: string) {
 }
 
 export async function getWishlistView(): Promise<WishlistLine[]> {
-  const wishlist = await loadWishlist(await currentToken());
+  const wishlist = await currentWishlist();
   if (!wishlist) {
     return [];
   }
@@ -109,6 +115,7 @@ export async function getWishlistView(): Promise<WishlistLine[]> {
       price: toPrice(item.product.price),
       stock: item.product.stock,
       available: item.product.status === "ACTIVE" && item.product.stock > 0,
+      soldOut: item.product.status === "ACTIVE" && item.product.stock < 1,
     };
   });
 }

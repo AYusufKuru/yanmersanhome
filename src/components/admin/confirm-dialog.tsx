@@ -42,7 +42,7 @@ export function ConfirmDialog({
         role="dialog"
         aria-modal="true"
         aria-labelledby="confirm-title"
-        className="w-full max-w-md rounded-3xl border border-line bg-card p-6 shadow-[0_24px_60px_-28px_rgba(74,52,38,0.9)]"
+        className="w-full max-w-md rounded-xl border border-line bg-card p-6 shadow-[0_24px_60px_-28px_rgba(74,52,38,0.9)]"
         onClick={(event) => event.stopPropagation()}
       >
         <h2 id="confirm-title" className="font-display text-3xl text-espresso">
@@ -54,7 +54,7 @@ export function ConfirmDialog({
             type="button"
             disabled={pending}
             onClick={onCancel}
-            className="inline-flex h-11 items-center rounded-full border border-line px-5 text-sm text-espresso disabled:opacity-60"
+            className="inline-flex h-10 items-center rounded-lg border border-line px-5 text-sm text-espresso disabled:opacity-60"
           >
             Vazgeç
           </button>

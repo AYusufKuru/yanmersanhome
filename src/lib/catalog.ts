@@ -1,3 +1,4 @@
+import { cache } from "react";
 import { connection } from "next/server";
 import { prisma } from "@/lib/db";
 import {
@@ -5,6 +6,8 @@ import {
   feedbackStats,
   type ProductFeedback,
 } from "@/lib/feedback";
+import { fuzzyMatches } from "@/lib/fuzzy";
+import { referencePrice } from "@/lib/price-history";
 
 export type StoreCategory = {
   slug: string;
@@ -22,6 +25,7 @@ export type StoreProduct = {
   description: string;
   details: string;
   price: number;
+  /** Lowest price of the 30 days before the current one, if higher. */
   compareAtPrice: number | null;
   stock: number;
   sku: string;
@@ -49,7 +53,6 @@ type ProductRow = {
   description: string;
   details: string;
   price: { toString(): string };
-  compareAtPrice: { toString(): string } | null;
   stock: number;
   sku: string;
   featured: boolean;
@@ -68,7 +71,6 @@ const productSelect = {
   description: true,
   details: true,
   price: true,
-  compareAtPrice: true,
   stock: true,
   sku: true,
   featured: true,
@@ -90,7 +92,11 @@ function money(value: { toString(): string } | null) {
   return Number.isFinite(amount) ? amount : null;
 }
 
-function toProduct(row: ProductRow, feedback: ProductFeedback): StoreProduct {
+function toProduct(
+  row: ProductRow,
+  feedback: ProductFeedback,
+  compareAtPrice: number | null,
+): StoreProduct {
   const images = row.images.filter((image) => image.url);
   const first = images[0];
   return {
@@ -101,7 +107,7 @@ function toProduct(row: ProductRow, feedback: ProductFeedback): StoreProduct {
     description: row.description,
     details: row.details,
     price: money(row.price) ?? 0,
-    compareAtPrice: money(row.compareAtPrice),
+    compareAtPrice,
     stock: row.stock,
     sku: row.sku,
     featured: row.featured,
@@ -118,16 +124,56 @@ function toProduct(row: ProductRow, feedback: ProductFeedback): StoreProduct {
   };
 }
 
+/**
+ * Buyable products first, sold-out ones after them. Stable, so the database
+ * order (featured, then oldest) is kept inside each group.
+ */
+export function inStockFirst<T extends { stock: number }>(rows: T[]) {
+  return [...rows].sort(
+    (left, right) => Number(right.stock > 0) - Number(left.stock > 0),
+  );
+}
+
+/** Old prices from the recorded history only (see referencePrice). */
+async function referencePrices(rows: ProductRow[]) {
+  const history = await prisma.productPrice.findMany({
+    where: { productId: { in: rows.map((row) => row.id) } },
+    orderBy: { createdAt: "asc" },
+    select: { productId: true, price: true, createdAt: true },
+  });
+  const points = new Map<string, { price: number; at: Date }[]>();
+  for (const row of history) {
+    const list = points.get(row.productId) ?? [];
+    list.push({ price: Number(row.price.toString()), at: row.createdAt });
+    points.set(row.productId, list);
+  }
+  return new Map(
+    rows.map((row) => [
+      row.id,
+      referencePrice(points.get(row.id) ?? [], money(row.price) ?? 0),
+    ]),
+  );
+}
+
 async function present(rows: ProductRow[]) {
-  const stats = await feedbackStats(rows.map((row) => row.id));
-  return rows.map((row) => toProduct(row, stats.get(row.id) ?? emptyFeedback));
+  const [stats, references] = await Promise.all([
+    feedbackStats(rows.map((row) => row.id)),
+    referencePrices(rows),
+  ]);
+  return rows.map((row) =>
+    toProduct(
+      row,
+      stats.get(row.id) ?? emptyFeedback,
+      references.get(row.id) ?? null,
+    ),
+  );
 }
 
 export function categoryLabel(name: string) {
   return name.replace(/\s+ürünler$/iu, "");
 }
 
-export async function listRootCategories(): Promise<StoreCategory[]> {
+async function loadRootCategories(): Promise<StoreCategory[]> {
   return prisma.category.findMany({
     where: { parentId: null },
     orderBy: [{ sortOrder: "asc" }, { name: "asc" }],
@@ -140,6 +186,9 @@ export async function listRootCategories(): Promise<StoreCategory[]> {
     },
   });
 }
+
+// Deduplicated within one request (layout, metadata and page share it).
+export const listRootCategories = cache(loadRootCategories);
 
 function pickRandom<T>(items: T[], count: number) {
   const copy = [...items];
@@ -184,7 +233,7 @@ async function productsByRoot() {
   const groups = new Map(
     roots.map((root) => [root.slug, [] as StoreProduct[]]),
   );
-  for (const product of await present(rows)) {
+  for (const product of await present(inStockFirst(rows))) {
     const categoryId = categoryOf.get(product.slug);
     if (!categoryId) {
       continue;
@@ -225,6 +274,8 @@ export async function heroSlides() {
     where: {
       status: "ACTIVE",
       featured: true,
+      // The hero only promotes products a customer can buy right now.
+      stock: { gt: 0 },
       images: { some: {} },
     },
     orderBy: { updatedAt: "desc" },
@@ -274,25 +325,27 @@ export async function homeCategoryRows() {
   });
 }
 
-export async function getStoreCategory(slug: string) {
-  const category = await prisma.category.findUnique({
-    where: { slug },
-    select: {
-      id: true,
-      slug: true,
-      name: true,
-      description: true,
-      seoTitle: true,
-      seoDescription: true,
-    },
-  });
+async function loadStoreCategory(slug: string) {
+  // Independent reads: fetch the category and the tree in parallel.
+  const [category, nodes] = await Promise.all([
+    prisma.category.findUnique({
+      where: { slug },
+      select: {
+        id: true,
+        slug: true,
+        name: true,
+        description: true,
+        seoTitle: true,
+        seoDescription: true,
+      },
+    }),
+    prisma.category.findMany({
+      select: { id: true, parentId: true },
+    }),
+  ]);
   if (!category) {
     return null;
   }
-
-  const nodes = await prisma.category.findMany({
-    select: { id: true, parentId: true },
-  });
   const ids = [category.id];
   let grew = true;
   while (grew) {
@@ -323,11 +376,14 @@ export async function getStoreCategory(slug: string) {
       seoTitle: category.seoTitle,
       seoDescription: category.seoDescription,
     },
-    products: await present(rows),
+    products: await present(inStockFirst(rows)),
   };
 }
 
-export async function getActiveProduct(slug: string) {
+// Deduplicated within one request (layout, metadata and page share it).
+export const getStoreCategory = cache(loadStoreCategory);
+
+async function loadActiveProduct(slug: string) {
   const row = await prisma.product.findFirst({
     where: { slug, status: "ACTIVE" },
     select: {
@@ -349,11 +405,11 @@ export async function getActiveProduct(slug: string) {
       slug: { not: row.slug },
     },
     orderBy: [{ featured: "desc" }, { createdAt: "asc" }],
-    take: 3,
+    take: 12,
     select: productSelect,
   });
 
-  const listed = await present([row, ...relatedRows]);
+  const listed = await present([row, ...inStockFirst(relatedRows).slice(0, 3)]);
   const product = listed[0];
   if (!product) {
     return null;
@@ -371,10 +427,13 @@ export async function getActiveProduct(slug: string) {
   };
 }
 
+// Deduplicated within one request (layout, metadata and page share it).
+export const getActiveProduct = cache(loadActiveProduct);
+
 export async function searchActiveProducts(query: string) {
   const needle = query.trim().slice(0, 80);
   if (!needle) {
-    return mixedActiveProducts();
+    return { products: await mixedActiveProducts(), approximate: false };
   }
 
   const rows = await prisma.product.findMany({
@@ -390,6 +449,36 @@ export async function searchActiveProducts(query: string) {
     },
     orderBy: [{ featured: "desc" }, { name: "asc" }],
     take: 24,
+    select: productSelect,
+  });
+  if (rows.length > 0) {
+    return { products: await present(inStockFirst(rows)), approximate: false };
+  }
+
+  // Nothing exact: forgive small typos ("mermr", "cevz"). The catalogue is
+  // small, so names and categories are compared in memory.
+  const all = await prisma.product.findMany({
+    where: { status: "ACTIVE" },
+    orderBy: [{ featured: "desc" }, { name: "asc" }],
+    select: productSelect,
+  });
+  const close = all
+    .filter((row) =>
+      fuzzyMatches(needle, `${row.name} ${row.category.name} ${row.summary}`),
+    )
+    .slice(0, 24);
+  return { products: await present(inStockFirst(close)), approximate: true };
+}
+
+/**
+ * A few buyable products for dead ends (no search results, nothing left in
+ * the cart): featured first, then the most recently updated.
+ */
+export async function suggestedProducts(limit = 4) {
+  const rows = await prisma.product.findMany({
+    where: { status: "ACTIVE", stock: { gt: 0 } },
+    orderBy: [{ featured: "desc" }, { updatedAt: "desc" }],
+    take: limit,
     select: productSelect,
   });
   return present(rows);

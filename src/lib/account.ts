@@ -1,3 +1,4 @@
+import { cache } from "react";
 import "server-only";
 
 import { redirect } from "next/navigation";
@@ -18,7 +19,7 @@ export type SavedAddressInput = {
   postalCode: string;
 };
 
-export async function getCustomer(): Promise<Customer | null> {
+async function loadCustomer(): Promise<Customer | null> {
   const user = await getSessionUser(accountCookieName);
   if (!user || user.role !== "CUSTOMER") {
     return null;
@@ -31,6 +32,9 @@ export async function getCustomer(): Promise<Customer | null> {
     phone: user.phone,
   };
 }
+
+// Deduplicated within one request (layout, metadata and page share it).
+export const getCustomer = cache(loadCustomer);
 
 export async function requireCustomer() {
   const customer = await getCustomer();

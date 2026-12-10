@@ -4,9 +4,9 @@ import { useEffect, useState, useTransition, type ReactNode } from "react";
 import { useRouter } from "next/navigation";
 
 const tabs = [
-  { id: "misafir", label: "Misafir girişi" },
   { id: "giris", label: "Giriş yap" },
-  { id: "kayit", label: "Hesap aç" },
+  { id: "misafir", label: "Misafir" },
+  { id: "kayit", label: "Hesap oluştur" },
 ] as const;
 
 export type GuestTab = (typeof tabs)[number]["id"];
@@ -32,7 +32,7 @@ export function GuestGate({
 
   function open(next: GuestTab) {
     setCurrent(next);
-    const href = next === "misafir" ? "/hesap" : `/hesap?bolum=${next}`;
+    const href = next === "giris" ? "/hesap" : `/hesap?bolum=${next}`;
     startTransition(() => {
       router.replace(href, { scroll: false });
     });

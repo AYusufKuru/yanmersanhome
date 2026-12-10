@@ -1,16 +1,21 @@
 "use client";
 
 import { useActionState } from "react";
+import { submitKeepingValues } from "@/components/admin/confirm-delete";
 import { createCoupon } from "@/app/admin/(panel)/kuponlar/actions";
 
 const inputClass =
-  "mt-2 h-12 w-full rounded-2xl border border-line bg-card px-4 text-base text-espresso outline-none";
+  "mt-2 h-10 w-full rounded-lg border border-line bg-card px-3 text-base sm:text-sm text-espresso outline-none focus:border-coffee focus:ring-2 focus:ring-coffee/15";
 
 export function CouponForm() {
   const [state, action, pending] = useActionState(createCoupon, {});
 
   return (
-    <form action={action} className="grid gap-4">
+    <form
+      action={action}
+      onSubmit={(event) => submitKeepingValues(event, action)}
+      className="grid gap-4"
+    >
       {state.error ? (
         <p role="alert" className="text-sm text-danger">
           {state.error}
@@ -57,14 +62,19 @@ export function CouponForm() {
         Müşteri başına limit
         <input name="perUserLimit" inputMode="numeric" className={inputClass} />
       </label>
-      <label className="flex h-12 items-center gap-3 text-sm text-espresso">
-        <input name="active" type="checkbox" defaultChecked />
+      <label className="flex h-10 items-center gap-3 text-sm text-espresso">
+        <input
+          name="active"
+          type="checkbox"
+          defaultChecked
+          className="h-4 w-4 accent-espresso"
+        />
         Aktif
       </label>
       <button
         type="submit"
         disabled={pending}
-        className="inline-flex h-12 items-center justify-center rounded-full bg-coffee px-5 text-sm text-background disabled:opacity-60"
+        className="inline-flex h-10 items-center justify-center rounded-lg bg-espresso font-medium hover:bg-coffee px-5 text-sm text-background disabled:opacity-60"
       >
         {pending ? "Kaydediliyor" : "Kuponu kaydet"}
       </button>

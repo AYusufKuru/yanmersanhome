@@ -1,8 +1,13 @@
 import type { Metadata } from "next";
-import Link from "next/link";
+import { billingAddressText } from "@/lib/order-view";
 import { notFound } from "next/navigation";
 import type { OrderStatus } from "@/generated/prisma/client";
 import { OrderStatusForm, ShipmentForm } from "@/components/admin/order-forms";
+import {
+  OrderStatusBadge,
+  PageHeader,
+  Panel,
+} from "@/components/admin/admin-ui";
 import { canSetStatus } from "@/lib/admin/order-flow";
 import { orderStatuses } from "@/lib/admin/order-schema";
 import { requireAdmin } from "@/lib/auth";
@@ -37,7 +42,13 @@ export default async function AdminOrderPage({ params }: AdminOrderPageProps) {
       district: true,
       addressLine: true,
       postalCode: true,
+      billingName: true,
+      billingCity: true,
+      billingDistrict: true,
+      billingAddressLine: true,
+      billingPostalCode: true,
       note: true,
+      giftNote: true,
       invoiceType: true,
       companyName: true,
       taxNumber: true,
@@ -75,126 +86,199 @@ export default async function AdminOrderPage({ params }: AdminOrderPageProps) {
   );
   const closed = order.status === "CANCELLED" || order.status === "REFUNDED";
 
+  const rows: [string, string][] = [
+    ["Ara toplam", money(order.subtotal)],
+    ["İndirim", money(order.discount)],
+    ["Kargo ücreti", money(order.shippingFee)],
+  ];
+
   return (
-    <section className="mx-auto grid w-full max-w-5xl gap-10 px-4 py-8 sm:px-6 lg:grid-cols-[minmax(0,1fr)_20rem]">
-      <div>
-        <p className="text-xs tracking-[0.18em] text-coffee uppercase">
-          {orderStatusLabel[order.status]}
-        </p>
-        <h1 className="font-display mt-3 text-4xl text-espresso">
-          {order.number}
-        </h1>
-        <p className="mt-2 text-sm text-muted">{formatDate(order.createdAt)}</p>
-        <p className="mt-4 text-sm text-espresso">
-          {order.payment
-            ? paymentStatusLabel[order.payment.status]
-            : "Ödeme kaydı yok"}
-          {order.payment?.provider === "mock" ? " · test" : ""}
-        </p>
-        <ul className="mt-8 space-y-3 text-sm">
-          {order.items.map((item) => (
-            <li key={item.id} className="flex justify-between gap-3">
-              <span className="text-espresso">
-                {item.productName}
-                {item.sizeLabel ? ` · ${item.sizeLabel}` : ""} · {item.quantity}
-                <span className="mt-1 block text-muted">{item.sku}</span>
-              </span>
-              <span className="text-espresso">{money(item.lineTotal)}</span>
-            </li>
-          ))}
-        </ul>
-        <dl className="mt-4 space-y-2 border-t border-line pt-4 text-sm">
-          <div className="flex justify-between gap-4">
-            <dt className="text-muted">Ara toplam</dt>
-            <dd>{money(order.subtotal)}</dd>
+    <div className="mx-auto w-full max-w-6xl px-4 py-6 sm:px-6 sm:py-8">
+      <PageHeader
+        back={{ href: "/admin/siparisler", label: "Siparişler" }}
+        title={
+          <span className="flex flex-wrap items-center gap-3">
+            {order.number}
+            <OrderStatusBadge status={order.status} />
+          </span>
+        }
+        description={`${formatDate(order.createdAt)} · ${
+          order.payment
+            ? paymentStatusLabel(order.payment.status, order.payment.provider)
+            : "Ödeme kaydı yok"
+        }`}
+      />
+
+      <div className="grid gap-4 lg:grid-cols-[minmax(0,1fr)_20rem]">
+        <div className="flex min-w-0 flex-col gap-4">
+          <Panel flush title={`Ürünler (${order.items.length})`}>
+            <ul className="divide-y divide-line">
+              {order.items.map((item) => (
+                <li
+                  key={item.id}
+                  className="flex items-start justify-between gap-3 px-4 py-3 text-sm sm:px-5"
+                >
+                  <span className="min-w-0">
+                    <span className="block text-espresso">
+                      {item.productName}
+                    </span>
+                    <span className="block text-xs text-muted">
+                      {item.sku}
+                      {item.sizeLabel ? ` · ${item.sizeLabel}` : ""} ·{" "}
+                      {item.quantity} adet
+                    </span>
+                  </span>
+                  <span className="text-espresso tabular-nums">
+                    {money(item.lineTotal)}
+                  </span>
+                </li>
+              ))}
+            </ul>
+            <dl className="space-y-1.5 border-t border-line bg-cream/30 px-4 py-3 text-sm sm:px-5">
+              {rows.map(([label, value]) => (
+                <div key={label} className="flex justify-between gap-4">
+                  <dt className="text-muted">{label}</dt>
+                  <dd className="tabular-nums">{value}</dd>
+                </div>
+              ))}
+              {order.couponCode ? (
+                <div className="flex justify-between gap-4">
+                  <dt className="text-muted">Kupon</dt>
+                  <dd>{order.couponCode}</dd>
+                </div>
+              ) : null}
+              <div className="flex justify-between gap-4 pt-1 text-base font-semibold text-espresso">
+                <dt>Toplam</dt>
+                <dd className="tabular-nums">{money(order.total)}</dd>
+              </div>
+            </dl>
+          </Panel>
+
+          {order.note || order.giftNote ? (
+            <Panel title="Notlar">
+              <div className="space-y-3 text-sm">
+                {order.note ? (
+                  <div>
+                    <p className="text-xs text-muted">Müşteri notu</p>
+                    <p className="mt-0.5 whitespace-pre-line text-espresso">
+                      {order.note}
+                    </p>
+                  </div>
+                ) : null}
+                {order.giftNote ? (
+                  <div className="rounded-lg bg-amber-50 px-3 py-2 ring-1 ring-amber-200 ring-inset">
+                    <p className="text-xs text-amber-800">
+                      Hediye notu · pakete eklenecek
+                    </p>
+                    <p className="mt-0.5 whitespace-pre-line text-espresso">
+                      {order.giftNote}
+                    </p>
+                  </div>
+                ) : null}
+              </div>
+            </Panel>
+          ) : null}
+
+          <div className="grid gap-4 md:grid-cols-2">
+            <Panel title="Müşteri ve teslimat">
+              <div className="space-y-0.5 text-sm leading-6 text-muted">
+                <p className="text-espresso">{order.fullName}</p>
+                <p>
+                  <a
+                    href={`tel:${order.phone}`}
+                    className="hover:text-espresso"
+                  >
+                    {order.phone}
+                  </a>
+                </p>
+                <p>
+                  <a
+                    href={`mailto:${order.email}`}
+                    className="break-all hover:text-espresso"
+                  >
+                    {order.email}
+                  </a>
+                </p>
+                <p>
+                  {order.addressLine}, {order.district} / {order.city}
+                  {order.postalCode ? ` ${order.postalCode}` : ""}
+                </p>
+              </div>
+            </Panel>
+            <Panel title="Fatura">
+              <div className="space-y-0.5 text-sm leading-6 text-muted">
+                {order.invoiceType === "COMPANY" ? (
+                  <>
+                    <p className="text-espresso">{order.companyName}</p>
+                    <p>Vergi no: {order.taxNumber}</p>
+                    <p>Vergi dairesi: {order.taxOffice}</p>
+                  </>
+                ) : (
+                  <p className="text-espresso">Bireysel fatura</p>
+                )}
+                <p>
+                  Fatura adresi:{" "}
+                  {billingAddressText(order) ?? "teslimat adresiyle aynı"}
+                </p>
+              </div>
+            </Panel>
           </div>
-          <div className="flex justify-between gap-4">
-            <dt className="text-muted">İndirim</dt>
-            <dd>{money(order.discount)}</dd>
-          </div>
-          <div className="flex justify-between gap-4">
-            <dt className="text-muted">Kargo ücreti</dt>
-            <dd>{money(order.shippingFee)}</dd>
-          </div>
-          <div className="flex justify-between gap-4 text-base text-espresso">
-            <dt>Toplam</dt>
-            <dd>{money(order.total)}</dd>
-          </div>
-        </dl>
-        {order.couponCode ? (
-          <p className="mt-3 text-sm text-muted">Kupon: {order.couponCode}</p>
-        ) : null}
-        <div className="mt-8 text-sm leading-6 text-muted">
-          <p className="text-espresso">{order.fullName}</p>
-          <p>{order.phone}</p>
-          <p>{order.email}</p>
-          <p>
-            {order.addressLine}, {order.district} / {order.city}
-            {order.postalCode ? ` ${order.postalCode}` : ""}
-          </p>
-          {order.invoiceType === "COMPANY" ? (
-            <p>
-              {order.companyName} · {order.taxNumber} · {order.taxOffice}
-            </p>
-          ) : (
-            <p>Bireysel fatura</p>
-          )}
-          {order.note ? <p>Müşteri notu: {order.note}</p> : null}
+
+          <Panel title="Geçmiş">
+            <ol className="relative space-y-4 border-l border-line pl-5 text-sm">
+              {order.events.map((event) => (
+                <li key={event.id} className="relative">
+                  <span
+                    className="absolute top-1.5 -left-[1.4rem] h-2 w-2 rounded-full bg-coffee ring-4 ring-card"
+                    aria-hidden
+                  />
+                  <p className="text-espresso">
+                    {orderStatusLabel[event.status]}
+                  </p>
+                  <p className="text-xs text-muted">
+                    {formatDate(event.createdAt)}
+                    {event.note ? ` · ${event.note}` : ""}
+                  </p>
+                </li>
+              ))}
+            </ol>
+          </Panel>
         </div>
-        <ol className="mt-8 space-y-3 border-t border-line pt-6 text-sm">
-          {order.events.map((event) => (
-            <li key={event.id}>
-              <p className="text-espresso">{orderStatusLabel[event.status]}</p>
-              <p className="text-muted">
-                {formatDate(event.createdAt)}
-                {event.note ? ` · ${event.note}` : ""}
-              </p>
-            </li>
-          ))}
-        </ol>
-        <Link
-          href="/admin/siparisler"
-          className="mt-8 inline-block text-sm text-coffee"
-        >
-          Siparişlere dön
-        </Link>
-      </div>
-      <aside className="space-y-8">
-        <div>
-          <h2 className="font-display text-2xl text-espresso">Durum</h2>
-          <p className="mt-2 text-sm leading-6 text-muted">
-            İptal ve iade stoğu geri alır. Test ödemesinde para iadesi yapılmaz.
-          </p>
-          <div className="mt-4">
+
+        <aside className="flex flex-col gap-4 lg:sticky lg:top-6 lg:self-start">
+          <Panel title="Durum">
+            <p className="-mt-2 mb-3 text-xs leading-5 text-muted">
+              İptal ve iade stoğu geri alır. Test ödemesinde para iadesi
+              yapılmaz.
+            </p>
             <OrderStatusForm
               id={order.id}
               status={order.status}
               allowed={allowed}
             />
-          </div>
-        </div>
-        {closed || order.status === "PENDING" ? (
-          <p className="text-sm leading-6 text-muted">
-            {order.status === "PENDING"
-              ? "Ödeme bekleyen siparişe kargo yazılmaz."
-              : "Kapanmış siparişe kargo yazılmaz."}
-          </p>
-        ) : (
-          <div>
-            <h2 className="font-display text-2xl text-espresso">Kargo</h2>
-            <p className="mt-2 text-sm leading-6 text-muted">
-              Takip numarası, hazırlanan siparişi kargoya verilmiş sayar.
-            </p>
-            <div className="mt-4">
-              <ShipmentForm
-                id={order.id}
-                carrier={order.shipment?.carrier ?? ""}
-                trackingNumber={order.shipment?.trackingNumber ?? ""}
-              />
-            </div>
-          </div>
-        )}
-      </aside>
-    </section>
+          </Panel>
+          <Panel title="Kargo">
+            {closed || order.status === "PENDING" ? (
+              <p className="text-sm leading-6 text-muted">
+                {order.status === "PENDING"
+                  ? "Ödeme bekleyen siparişe kargo yazılmaz."
+                  : "Kapanmış siparişe kargo yazılmaz."}
+              </p>
+            ) : (
+              <>
+                <p className="-mt-2 mb-3 text-xs leading-5 text-muted">
+                  Takip numarası, hazırlanan siparişi kargoya verilmiş sayar.
+                </p>
+                <ShipmentForm
+                  id={order.id}
+                  carrier={order.shipment?.carrier ?? ""}
+                  trackingNumber={order.shipment?.trackingNumber ?? ""}
+                />
+              </>
+            )}
+          </Panel>
+        </aside>
+      </div>
+    </div>
   );
 }

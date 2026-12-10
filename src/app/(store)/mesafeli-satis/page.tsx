@@ -1,44 +1,76 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import { LegalPage } from "@/components/storefront/legal-page";
-import { seller } from "@/lib/seller";
+import {
+  LegalHeading,
+  LegalPage,
+  SellerFacts,
+} from "@/components/storefront/legal-page";
+import { SalesTerms } from "@/components/storefront/sales-terms";
+import { getSellerProfile } from "@/lib/legal-identity";
+import { pageMetadata } from "@/lib/seo";
 
-export const metadata: Metadata = { title: "Mesafeli satış sözleşmesi" };
+export const metadata: Metadata = pageMetadata({
+  title: "Mesafeli satış sözleşmesi",
+  description:
+    "Yanmersanhome ile alıcı arasındaki mesafeli satış sözleşmesi: taraflar, konu, teslimat, cayma, iade ve uyuşmazlık çözümü.",
+  path: "/mesafeli-satis",
+});
+// Reads seller identity from site settings on each request.
+export const instant = false;
 
-export default function DistanceSalesPage() {
+export default async function DistanceSalesPage() {
+  const profile = await getSellerProfile();
+
   return (
     <LegalPage title="Mesafeli satış sözleşmesi">
       <p>
-        Bu sözleşme, {seller.site} adresindeki ürünü satın alan alıcı ile satıcı{" "}
-        {seller.name} arasında, 6502 sayılı Kanun ve Mesafeli Sözleşmeler
-        Yönetmeliği kapsamında kurulur.
+        Bu sözleşme, {profile.site} üzerinden verilen sipariş için alıcı ile
+        satıcı arasında, 6502 sayılı Tüketicinin Korunması Hakkında Kanun ve
+        Mesafeli Sözleşmeler Yönetmeliği uyarınca elektronik ortamda kurulur.
       </p>
+
+      <LegalHeading>1. Satıcı</LegalHeading>
+      <SellerFacts profile={profile} />
+
+      <LegalHeading>2. Alıcı</LegalHeading>
       <p>
-        Satıcıya {seller.email} adresinden ulaşılır. Sözleşmenin konusu, sipariş
-        anında seçilen ürünün nitelikleri, satış fiyatı, kargo bedeli ve ödeme
-        şeklidir. Bu bilgiler ödeme adımındaki sipariş özetinde yer alır.
+        Alıcı; sipariş formuna yazdığı ad soyad, e-posta, telefon ve teslimat
+        adresiyle tanımlanan kişidir. Bu bilgiler sipariş kaydında saklanır ve
+        sipariş sayfasında gösterilir.
       </p>
+
+      <LegalHeading>3. Konu</LegalHeading>
       <p>
-        Ödeme iyzico ile tahsil edilir. Sipariş, ödemenin onayından sonra kesinleşir.
-        Teslimat ve cayma koşulları{" "}
-        <Link href="/teslimat-iade" className="text-coffee underline">
-          teslimat ve iade şartlarında
+        Sözleşmenin konusu; ürünlerin nitelikleri, adedi, KDV dahil satış
+        fiyatı, kargo bedeli ve ödeme şekli ödeme adımındaki sipariş özetinde
+        gösterilen siparişin satışı ve teslimidir. Alıcı, siparişi vermeden önce{" "}
+        <Link href="/on-bilgilendirme" className="text-coffee underline">
+          ön bilgilendirme formunu
         </Link>{" "}
-        yazılıdır. Alıcı, cayma hakkını teslimattan itibaren 14 gün içinde
-        kullanabilir. Kişiye özel ürünler ve yasadaki diğer istisnalar bu hakkın
-        dışındadır.
+        okuyup onaylar.
       </p>
+
+      <LegalHeading>4. Yürürlük</LegalHeading>
       <p>
-        Ayıplı üründe alıcı, onarım, değişim veya bedel iadesi isteyebilir.
-        Uyuşmazlıklarda tüketici hakem heyetleri ve tüketici mahkemeleri
-        yetkilidir.
+        Alıcı, ödeme adımında bu sözleşmeyi ve ön bilgilendirme formunu
+        onaylayıp siparişi kaydettiğinde onay zamanı sipariş kaydına yazılır.
+        Satış, ödeme onaylandığında kesinleşir. Sözleşme metni bu sayfada her
+        zaman erişilebilir.
       </p>
+
+      <SalesTerms profile={profile} />
+
+      <LegalHeading>Kişisel veriler</LegalHeading>
       <p>
-        Alıcı, ödeme adımını tamamlayarak bu sözleşmeyi ve{" "}
+        Siparişle ilgili kişisel veriler{" "}
+        <Link href="/kvkk" className="text-coffee underline">
+          KVKK aydınlatma metnine
+        </Link>{" "}
+        ve{" "}
         <Link href="/gizlilik" className="text-coffee underline">
-          gizlilik sözleşmesini
+          gizlilik politikasına
         </Link>{" "}
-        okuduğunu kabul eder.
+        göre işlenir.
       </p>
     </LegalPage>
   );

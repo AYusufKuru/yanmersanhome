@@ -8,3 +8,5 @@ build
 PROJECT.md
 AGENTS.md
 src/generated
+.claude
+claude-setup

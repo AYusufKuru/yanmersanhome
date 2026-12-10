@@ -1,9 +1,10 @@
 "use server";
 
 import { randomBytes } from "node:crypto";
-import { unstable_rethrow } from "next/navigation";
-import { redirect } from "next/navigation";
+import { redirect, unstable_rethrow } from "next/navigation";
 import { prisma } from "@/lib/db";
+import { openIyzicoCheckout } from "@/lib/payments/open-iyzico";
+import { activeProvider } from "@/lib/payments/providers";
 import { signPayment } from "@/lib/payments/signature";
 import {
   canonicalAmount,
@@ -12,6 +13,25 @@ import {
 } from "@/lib/payments/settle";
 
 export type PaymentState = { error?: string };
+
+/**
+ * Opens iyzico's hosted Checkout Form for a pending order and sends the buyer
+ * there. Amounts come from the stored order, never from the client.
+ */
+export async function startIyzicoPayment(
+  _state: PaymentState,
+  formData: FormData,
+): Promise<PaymentState> {
+  const token = formData.get("token");
+  if (typeof token !== "string" || !/^[\w-]{20,100}$/.test(token)) {
+    return { error: "Sipariş bulunamadı." };
+  }
+  const opened = await openIyzicoCheckout(token);
+  if ("error" in opened) {
+    return { error: opened.error };
+  }
+  redirect(opened.url);
+}
 
 export async function completeMockPayment(
   _state: PaymentState,
@@ -33,7 +53,11 @@ export async function completeMockPayment(
       payment: { select: { amount: true, provider: true, status: true } },
     },
   });
-  if (!order?.payment || order.payment.provider !== "mock") {
+  if (
+    activeProvider() !== "mock" ||
+    !order?.payment ||
+    order.payment.provider !== "mock"
+  ) {
     return { error: "Canlı çekim kapalı. Bu siparişte test ödemesi yok." };
   }
   if (order.payment.status === "SUCCEEDED") {

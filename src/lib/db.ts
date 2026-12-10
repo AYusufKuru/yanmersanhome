@@ -71,7 +71,7 @@ const globalForPrisma = globalThis as unknown as {
   prismaTag?: string;
 };
 
-const prismaTag = "product-area-price";
+const prismaTag = "site-legal-identity";
 
 if (
   process.env.NODE_ENV !== "production" &&

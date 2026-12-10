@@ -39,20 +39,15 @@ const money = z
     error: "Fiyat geçersiz.",
   });
 
-const optionalMoney = z
-  .string()
-  .trim()
-  .transform((value) => value.replace(/\s/g, "").replace(",", "."))
-  .refine((value) => value === "" || /^\d+(\.\d{1,2})?$/.test(value), {
-    error: "İndirimsiz fiyat geçersiz.",
-  })
-  .transform((value) => (value === "" ? null : Number(value).toFixed(2)));
-
-const centimeters = z.coerce
-  .number()
-  .int()
-  .min(1, { error: "Ölçü 1 ile 400 cm arasında olmalı." })
-  .max(400, { error: "Ölçü 1 ile 400 cm arasında olmalı." });
+/** Optional: empty or 0 means the product is sold without a size choice. */
+const centimeters = z.preprocess(
+  (value) => (value === null || value === "" ? 0 : value),
+  z.coerce
+    .number()
+    .int({ error: "Ölçü tam sayı olmalı." })
+    .min(0, { error: "Ölçü 1 ile 400 cm arasında olmalı." })
+    .max(400, { error: "Ölçü 1 ile 400 cm arasında olmalı." }),
+);
 
 const areaRate = z
   .string()
@@ -84,7 +79,6 @@ export const productSchema = z
     description: z.string().trim().max(8000),
     details: z.string().trim().max(4000),
     price: money,
-    compareAtPrice: optionalMoney,
     defaultWidth: centimeters,
     defaultHeight: centimeters,
     areaIncrease: areaRate,
@@ -111,10 +105,11 @@ export const productSchema = z
     imagePath: z.string().trim(),
   })
   .refine(
-    (value) =>
-      value.compareAtPrice === null ||
-      Number(value.compareAtPrice) > Number(value.price),
-    { error: "İndirimsiz fiyat, satış fiyatından yüksek olmalı." },
+    (value) => (value.defaultWidth === 0) === (value.defaultHeight === 0),
+    {
+      error:
+        "Ölçülü ürünlerde en ve boyu birlikte yazın; ölçüsüz ürünlerde ikisini de boş bırakın.",
+    },
   );
 
 export type CategoryInput = z.infer<typeof categorySchema>;

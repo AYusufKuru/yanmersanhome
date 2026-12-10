@@ -19,9 +19,8 @@ export function WishlistButton({
 
   useEffect(() => {
     function sync(event: Event) {
-      const detail = (
-        event as CustomEvent<{ slug: string; saved: boolean }>
-      ).detail;
+      const detail = (event as CustomEvent<{ slug: string; saved: boolean }>)
+        .detail;
       if (detail?.slug === slug) {
         setOverride(detail.saved);
       }
@@ -37,7 +36,7 @@ export function WishlistButton({
       }),
     );
   }, [slug, state.saved]);
-  const label = on ? "Favorilerde" : "Favorilere Ekle";
+  const label = on ? "İstek listesinde" : "İstek listesine ekle";
 
   return (
     <form action={action}>
@@ -53,18 +52,20 @@ export function WishlistButton({
                 on ? "text-coffee" : "text-espresso/55 hover:text-espresso"
               }`
             : variant === "text"
-            ? "inline-flex items-center gap-1.5 text-xs text-[#8a7b70] disabled:opacity-60"
-            : variant === "overlay"
-              ? `grid h-7 w-7 place-items-center rounded-full bg-white/90 shadow-sm disabled:opacity-60 lg:h-9 lg:w-9 ${
-                  on ? "text-coffee" : "text-espresso"
-                }`
-              : `grid h-12 w-12 shrink-0 place-items-center rounded-full border border-line bg-card disabled:opacity-60 ${
-                  on ? "text-coffee" : "text-espresso"
-                }`
+              ? "inline-flex items-center gap-1.5 text-xs text-[#8a7b70] disabled:opacity-60"
+              : variant === "overlay"
+                ? `grid h-7 w-7 place-items-center rounded-full bg-white/90 shadow-sm disabled:opacity-60 lg:h-9 lg:w-9 ${
+                    on ? "text-coffee" : "text-espresso"
+                  }`
+                : `grid h-12 w-12 shrink-0 place-items-center rounded-full border border-line bg-card disabled:opacity-60 ${
+                    on ? "text-coffee" : "text-espresso"
+                  }`
         }
       >
         <HeartIcon
-          className={variant === "text" || variant === "cart" ? "h-4 w-4" : "h-5 w-5"}
+          className={
+            variant === "text" || variant === "cart" ? "h-4 w-4" : "h-5 w-5"
+          }
           filled={on}
         />
         {variant === "text" ? label : null}

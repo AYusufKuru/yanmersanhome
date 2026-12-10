@@ -1,5 +1,7 @@
 import type { Metadata } from "next";
 import { OfferForm } from "@/components/admin/offer-form";
+import { ConfirmDelete } from "@/components/admin/confirm-delete";
+import { Panel } from "@/components/admin/admin-ui";
 import { offerLabel } from "@/lib/offer";
 import { requireAdmin } from "@/lib/auth";
 import { prisma } from "@/lib/db";
@@ -37,9 +39,9 @@ export default async function OffersPage({ searchParams }: OffersPageProps) {
   ]);
 
   return (
-    <section className="mx-auto grid w-full max-w-5xl gap-10 px-4 py-8 sm:px-6 lg:grid-cols-2">
+    <section className="mx-auto grid w-full max-w-6xl gap-10 px-4 py-6 sm:py-8 sm:px-6 lg:grid-cols-2">
       <div>
-        <h1 className="font-display text-4xl text-espresso">Teklifler</h1>
+        <h1 className="font-display text-3xl text-espresso">Teklifler</h1>
         <p className="mt-3 text-sm leading-6 text-muted">
           Adet dolunca seçilen ürünün satır tutarına yüzde indirim uygulanır.
           Örnek: 2 ürün alana %50 indirim.
@@ -56,7 +58,7 @@ export default async function OffersPage({ searchParams }: OffersPageProps) {
             {offers.map((offer) => (
               <li
                 key={offer.id}
-                className="rounded-2xl border border-line bg-card px-4 py-3 shadow-[0_12px_30px_-26px_rgba(74,52,38,0.9)]"
+                className="rounded-xl border border-line bg-card px-4 py-3"
               >
                 <p className="text-base text-espresso">
                   {offerLabel(offer)}
@@ -76,32 +78,26 @@ export default async function OffersPage({ searchParams }: OffersPageProps) {
                     />
                     <button
                       type="submit"
-                      className="inline-flex h-11 items-center rounded-full border border-line px-4 text-sm text-espresso"
+                      className="inline-flex h-10 items-center rounded-lg border border-line px-4 text-sm text-espresso"
                     >
                       {offer.active ? "Pasifleştir" : "Aktifleştir"}
                     </button>
                   </form>
-                  <form action={deleteOffer}>
-                    <input type="hidden" name="id" value={offer.id} />
-                    <button
-                      type="submit"
-                      className="inline-flex h-11 items-center rounded-full border border-danger px-4 text-sm text-danger"
-                    >
-                      Sil
-                    </button>
-                  </form>
+                  <ConfirmDelete
+                    action={deleteOffer}
+                    id={offer.id}
+                    title="Teklif silinsin mi?"
+                    text="Teklif mağazadan hemen kalkar."
+                  />
                 </div>
               </li>
             ))}
           </ul>
         )}
       </div>
-      <div>
-        <h2 className="font-display text-2xl text-espresso">Yeni teklif</h2>
-        <div className="mt-6">
-          <OfferForm products={products} />
-        </div>
-      </div>
+      <Panel title="Yeni teklif" className="self-start">
+        <OfferForm products={products} />
+      </Panel>
     </section>
   );
 }

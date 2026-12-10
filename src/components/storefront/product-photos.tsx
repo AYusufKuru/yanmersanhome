@@ -1,7 +1,7 @@
 "use client";
 
 import Image from "next/image";
-import { useEffect, useState } from "react";
+import { type PointerEvent, useEffect, useState } from "react";
 
 type ProductPhoto = {
   url: string;
@@ -19,7 +19,11 @@ export function ProductPhotos({
 }) {
   const [index, setIndex] = useState(0);
   const [playing, setPlaying] = useState(false);
-  const frames = images.filter((image) => image.url);
+  // Extra photos are only fetched once a mouse hovers the card: phones never
+  // show them, so they would only cost data.
+  const [armed, setArmed] = useState(false);
+  const all = images.filter((image) => image.url);
+  const frames = armed ? all : all.slice(0, 1);
   const current = Math.min(index, Math.max(frames.length - 1, 0));
 
   useEffect(() => {
@@ -34,10 +38,11 @@ export function ProductPhotos({
     return () => window.clearInterval(timer);
   }, [playing, frames.length]);
 
-  function onEnter() {
-    if (frames.length < 2) {
+  function onEnter(event: PointerEvent<HTMLDivElement>) {
+    if (event.pointerType !== "mouse" || all.length < 2) {
       return;
     }
+    setArmed(true);
     setIndex(1);
     setPlaying(true);
   }

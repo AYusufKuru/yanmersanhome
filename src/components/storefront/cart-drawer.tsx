@@ -21,6 +21,13 @@ export function CartDrawer({ cart }: { cart: CartView }) {
   const [rendered, setRendered] = useState(false);
   const [visible, setVisible] = useState(false);
   const [lifted, setLifted] = useState(false);
+  const [yielding, setYielding] = useState(false);
+  // Close the drawer whenever the route changes (back/forward included).
+  const [openedOn, setOpenedOn] = useState(pathname);
+  if (openedOn !== pathname) {
+    setOpenedOn(pathname);
+    setOpen(false);
+  }
 
   useEffect(() => {
     setMounted(true);
@@ -67,6 +74,9 @@ export function CartDrawer({ cart }: { cart: CartView }) {
 
   useEffect(() => {
     const update = () => {
+      // The product page's bottom buy bar takes this corner on phones; the
+      // header cart icon is still there while it shows.
+      setYielding(document.querySelector("[data-sticky-buy]") !== null);
       const banner = document.querySelector('[aria-label="Çerez izni"]');
       if (!banner) {
         setLifted(false);
@@ -81,11 +91,11 @@ export function CartDrawer({ cart }: { cart: CartView }) {
     update();
     const observer = new MutationObserver(update);
     observer.observe(document.body, { childList: true, subtree: true });
-    window.addEventListener("scroll", update, { passive: true });
+    // No scroll listener: the banner is position: fixed, so scrolling never
+    // changes whether it covers the corner; resize and DOM changes do.
     window.addEventListener("resize", update);
     return () => {
       observer.disconnect();
-      window.removeEventListener("scroll", update);
       window.removeEventListener("resize", update);
     };
   }, []);
@@ -136,7 +146,12 @@ export function CartDrawer({ cart }: { cart: CartView }) {
     };
   }, [present]);
 
-  const onCartPage = pathname === "/sepet";
+  // No floating cart where it would only cover form fields and buttons:
+  // the cart itself, checkout and the order/payment pages.
+  const onCartPage =
+    pathname === "/sepet" ||
+    pathname === "/odeme" ||
+    pathname.startsWith("/siparis/");
 
   useEffect(() => {
     function openCart() {
@@ -148,7 +163,7 @@ export function CartDrawer({ cart }: { cart: CartView }) {
   const place = lifted
     ? "bottom-48 sm:bottom-28"
     : "bottom-[max(1.25rem,env(safe-area-inset-bottom))] lg:bottom-6";
-  const shown = visible && !open && !onCartPage;
+  const shown = visible && !open && !onCartPage && !yielding;
 
   return (
     <>
@@ -192,6 +207,13 @@ export function CartDrawer({ cart }: { cart: CartView }) {
                 aria-modal="true"
                 aria-hidden={!entered}
                 aria-label="Sepet"
+                // A link inside (e.g. "Devam et") closes the drawer at
+                // once instead of waiting for the next page to render.
+                onClick={(event) => {
+                  if ((event.target as Element).closest("a[href]")) {
+                    setOpen(false);
+                  }
+                }}
                 className={`cart-drawer-scroll absolute inset-x-0 bottom-0 max-h-[88vh] overflow-y-auto rounded-t-3xl bg-background px-4 pt-3 pb-[max(1.25rem,env(safe-area-inset-bottom))] shadow-2xl transition-transform duration-500 ease-out motion-reduce:transition-none sm:inset-y-0 sm:right-0 sm:left-auto sm:h-full sm:max-h-none sm:w-[32rem] sm:rounded-none sm:rounded-l-3xl sm:px-6 sm:pt-6 ${
                   entered
                     ? "translate-y-0 sm:translate-x-0"

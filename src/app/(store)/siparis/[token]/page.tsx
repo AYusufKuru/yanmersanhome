@@ -5,6 +5,7 @@ import { OrderReceipt } from "@/components/storefront/order-receipt";
 import { PurchaseEvent } from "@/components/storefront/track-events";
 import { prisma } from "@/lib/db";
 import { orderLead, orderReceiptSelect, presentOrder } from "@/lib/order-view";
+import { activeProvider } from "@/lib/payments/providers";
 
 export const metadata: Metadata = {
   title: "Sipariş kaydı",
@@ -27,9 +28,14 @@ export default async function OrderPage({ params }: OrderPageProps) {
   }
 
   const receipt = presentOrder(order);
+  // A pending mock order is only payable as a test while mock is active.
+  const testPayment =
+    order.payment?.provider === "mock" &&
+    (order.status !== "PENDING" || activeProvider() === "mock");
   const lead = orderLead(
     order.status,
     order.payment?.status === "FAILED" && order.status === "PENDING",
+    testPayment,
   );
 
   return (
@@ -39,14 +45,13 @@ export default async function OrderPage({ params }: OrderPageProps) {
         status={order.status}
         value={Number(order.total.toString())}
       />
-      <OrderReceipt order={receipt} lead={lead} />
-      <div className="mx-auto -mt-6 flex max-w-xl flex-wrap gap-4 px-4 pb-12 sm:px-6">
+      <OrderReceipt order={receipt} lead={lead}>
         {order.status === "PENDING" ? (
           <Link
             href={`/siparis/${token}/odeme`}
             className="inline-flex h-12 items-center rounded-full bg-coffee px-6 text-sm text-background"
           >
-            Test ödemesine geç
+            {testPayment ? "Test ödemesine geç" : "Ödemeye geç"}
           </Link>
         ) : (
           <Link
@@ -62,7 +67,7 @@ export default async function OrderPage({ params }: OrderPageProps) {
         >
           Hesaptan izle
         </Link>
-      </div>
+      </OrderReceipt>
     </>
   );
 }

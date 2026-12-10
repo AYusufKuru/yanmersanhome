@@ -1,5 +1,5 @@
-import { formatDate, formatPrice } from "@/lib/format";
-import { orderStatusLabel } from "@/lib/order-status";
+import { formatDate, formatPrice, formatSize } from "@/lib/format";
+import { customerStatusLabel, orderStatusLabel } from "@/lib/order-status";
 
 type Money = { toString(): string };
 
@@ -19,7 +19,13 @@ type PresentableOrder = {
   district: string;
   addressLine: string;
   postalCode: string | null;
+  billingName?: string | null;
+  billingCity?: string | null;
+  billingDistrict?: string | null;
+  billingAddressLine?: string | null;
+  billingPostalCode?: string | null;
   note: string | null;
+  giftNote: string | null;
   invoiceType: "INDIVIDUAL" | "COMPANY";
   companyName: string | null;
   taxNumber: string | null;
@@ -41,6 +47,7 @@ type PresentableOrder = {
     carrier: string | null;
     trackingNumber: string | null;
   } | null;
+  payment: { provider: string } | null;
 };
 
 function money(value: Money) {
@@ -50,9 +57,13 @@ function money(value: Money) {
 export function orderLead(
   status: PresentableOrder["status"],
   paymentFailed: boolean,
+  /** Payment went through the mock provider: no money moved. */
+  test: boolean,
 ) {
   if (status === "PAID") {
-    return "Test ödemesi kaydedildi. Gerçek tahsilat yapılmadı.";
+    return test
+      ? "Test ödemesi kaydedildi. Gerçek tahsilat yapılmadı."
+      : "Ödeme alındı. Sipariş hazırlanmak üzere sıraya alındı.";
   }
   if (status === "PREPARING") {
     return "Sipariş hazırlanıyor.";
@@ -64,15 +75,21 @@ export function orderLead(
     return "Sipariş teslim edildi.";
   }
   if (status === "CANCELLED") {
-    return "Sipariş iptal edildi. Stok geri alındı.";
+    return "Sipariş iptal edildi.";
   }
   if (status === "REFUNDED") {
-    return "İade kaydı oluşturuldu. Test ödemesinde para iadesi yapılmaz.";
+    return test
+      ? "İade kaydı oluşturuldu. Test ödemesinde para iadesi yapılmaz."
+      : "İade tamamlandı. Tutarın kartınıza yansıma süresi bankanıza bağlıdır.";
   }
   if (paymentFailed) {
-    return "Test ödemesi başarısız. Sipariş ödenmedi. Stok bu kayıtla ayrıldı.";
+    return test
+      ? "Test ödemesi başarısız. Sipariş ödenmedi; yeniden deneyebilirsiniz."
+      : "Ödeme alınamadı. Sipariş ödenmedi; yeniden deneyebilirsiniz.";
   }
-  return "Sipariş kaydedildi. Test ödemesi sonraki ekranda. Kart istenmez, para çekilmez.";
+  return test
+    ? "Sipariş kaydedildi. Test ödemesi sonraki ekranda. Kart istenmez, para çekilmez."
+    : "Sipariş kaydedildi. Ödeme sonraki ekranda.";
 }
 
 export function presentOrder(order: PresentableOrder) {
@@ -82,12 +99,12 @@ export function presentOrder(order: PresentableOrder) {
 
   return {
     number: order.number,
-    statusLabel: orderStatusLabel[order.status],
+    statusLabel: customerStatusLabel(order.status, order.payment?.provider),
     createdLabel: formatDate(order.createdAt),
     lines: order.items.map((item) => ({
       id: item.id,
       name: item.sizeLabel
-        ? `${item.productName} · ${item.sizeLabel}`
+        ? `${item.productName} · ${formatSize(item.sizeLabel)}`
         : item.productName,
       quantity: item.quantity,
       total: money(item.lineTotal),
@@ -103,19 +120,39 @@ export function presentOrder(order: PresentableOrder) {
     address: `${order.addressLine}, ${order.district} / ${order.city}${
       order.postalCode ? ` ${order.postalCode}` : ""
     }`,
+    billingAddress: billingAddressText(order),
     invoice:
       order.invoiceType === "COMPANY"
         ? `${order.companyName} · ${order.taxNumber} · ${order.taxOffice}`
         : "Bireysel fatura",
     note: order.note,
+    giftNote: order.giftNote,
     events: order.events.map((event) => ({
       id: event.id,
-      label: orderStatusLabel[event.status],
+      label: customerStatusLabel(event.status, order.payment?.provider),
       when: formatDate(event.createdAt),
       note: event.note,
     })),
     shipment: shipment || null,
   };
+}
+
+/** Billing address on one line, or null when it is the delivery address. */
+export function billingAddressText(order: {
+  billingName?: string | null;
+  billingCity?: string | null;
+  billingDistrict?: string | null;
+  billingAddressLine?: string | null;
+  billingPostalCode?: string | null;
+}) {
+  if (!order.billingAddressLine) {
+    return null;
+  }
+  return `${order.billingName ?? ""} · ${order.billingAddressLine}, ${
+    order.billingDistrict ?? ""
+  } / ${order.billingCity ?? ""}${
+    order.billingPostalCode ? ` ${order.billingPostalCode}` : ""
+  }`;
 }
 
 export const orderReceiptSelect = {
@@ -134,7 +171,13 @@ export const orderReceiptSelect = {
   district: true,
   addressLine: true,
   postalCode: true,
+  billingName: true,
+  billingCity: true,
+  billingDistrict: true,
+  billingAddressLine: true,
+  billingPostalCode: true,
   note: true,
+  giftNote: true,
   invoiceType: true,
   companyName: true,
   taxNumber: true,

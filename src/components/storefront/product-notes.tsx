@@ -23,12 +23,14 @@ function Note({
   icon,
   title,
   children,
+  defaultOpen = false,
 }: {
   icon: ReactNode;
   title: string;
   children: ReactNode;
+  defaultOpen?: boolean;
 }) {
-  const [open, setOpen] = useState(false);
+  const [open, setOpen] = useState(defaultOpen);
 
   return (
     <div className="border-b border-[#eadfd3]">
@@ -83,15 +85,18 @@ export function ProductNotes({
   measures,
   features,
   description,
+  personalised = false,
 }: {
   measures: ProductFact[];
   features: ProductFact[];
   description: string;
+  personalised?: boolean;
 }) {
   return (
     <div className="mt-5 border-t border-[#eadfd3]">
       <Note
         title="Ürün Ölçüleri"
+        defaultOpen={measures.length > 0}
         icon={
           <svg viewBox="0 0 24 24" className="h-4 w-4" aria-hidden="true">
             <path
@@ -149,10 +154,14 @@ export function ProductNotes({
           </svg>
         }
       >
-        Parçalar ömür boyu garanti kapsamındadır. Ayıplı gelen üründe teslimattan
-        itibaren 2 gün içinde yazın; onarım, değişim veya bedel iadesi yapılır.
-        Türkiye içi teslimat genellikle 3 ile 10 iş günü sürer. Cayma hakkı
-        teslimattan itibaren 14 gündür.{" "}
+        Türkiye içi teslimat, kargoya verildikten sonra genellikle 3 ile 10 iş
+        günü sürer.{" "}
+        {personalised
+          ? "Bu ürün adınız veya kişisel bilginizle size özel üretildiği için, özel ölçülü ürünlerde olduğu gibi cayma hakkı yoktur; ayıplı ürün haklarınız saklıdır."
+          : "Standart ölçüyle stoktan gönderilen üründe teslimattan itibaren 14 gün cayma hakkınız vardır; kendi ölçünüzle size özel kesilen üründe cayma hakkı yoktur."}{" "}
+        Ayıplı veya hasarlı
+        ürünü fotoğrafla bildirdiğinizde onarım, değişim, bedel indirimi ya da
+        iade seçeneklerinden birini seçebilirsiniz.{" "}
         <Link href="/teslimat-iade" className="text-coffee underline">
           Teslimat ve iade şartları
         </Link>

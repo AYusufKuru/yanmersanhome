@@ -7,6 +7,7 @@ import type { CartView } from "@/lib/cart-view";
 import { CartDrawer } from "./cart-drawer";
 import {
   AccountIcon,
+  CartIcon,
   CloseIcon,
   HeartIcon,
   MenuIcon,
@@ -194,9 +195,31 @@ export function Header({
               ) : null}
             </Link>
             <Link
+              href="/sepet"
+              aria-label={
+                cart.count > 0 ? `Sepet, ${cart.count} ürün` : "Sepet"
+              }
+              className={`${iconButton} relative`}
+              onClick={(event) => {
+                // With items, open the drawer in place; the link stays the
+                // fallback and the way to an empty cart.
+                if (cart.count > 0 && !event.metaKey && !event.ctrlKey) {
+                  event.preventDefault();
+                  window.dispatchEvent(new Event("yanmersan:open-cart"));
+                }
+              }}
+            >
+              <CartIcon className="h-6 w-6" />
+              {cart.count > 0 ? (
+                <span className="absolute top-1 right-1 grid h-4 min-w-4 place-items-center rounded-full bg-coffee px-1 text-[10px] leading-none text-background">
+                  {cart.count > 9 ? "9+" : cart.count}
+                </span>
+              ) : null}
+            </Link>
+            <Link
               href="/hesap"
               aria-label={accountName ? `Hesap, ${accountName}` : "Hesap"}
-              className={iconButton}
+              className={`${iconButton} hidden sm:grid`}
             >
               <AccountIcon className="h-6 w-6" />
             </Link>

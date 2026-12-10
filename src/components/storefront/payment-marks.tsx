@@ -1,3 +1,5 @@
+// Shown in every mode: iyzico reviews the live site for these marks before
+// approving the merchant account. Texts next to them say when payment is a test.
 export function PaymentMarks({ tone = "light" }: { tone?: "light" | "dark" }) {
   const band = (
     <a
@@ -13,7 +15,7 @@ export function PaymentMarks({ tone = "light" }: { tone?: "light" | "dark" }) {
       {/* eslint-disable-next-line @next/next/no-img-element */}
       <img
         src="/payments/logo-band-colored.svg"
-        alt="iyzico ile Öde, Visa ve Mastercard"
+        alt="iyzico ile Öde, Mastercard, Visa, American Express ve Troy"
         className="h-8 w-auto"
       />
     </a>

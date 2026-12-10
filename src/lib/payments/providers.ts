@@ -1,11 +1,17 @@
 export type PaymentProviderName = "mock" | "iyzico" | "paytr";
 
+/**
+ * The test provider runs only when asked for, or outside production. A
+ * production deployment without PAYMENT_PROVIDER (e.g. a preview) fails
+ * closed: it behaves like a live provider without keys and takes no orders,
+ * instead of letting buyers mark their own orders paid.
+ */
 export function activeProvider(): PaymentProviderName {
   const value = process.env.PAYMENT_PROVIDER;
-  if (value === "iyzico" || value === "paytr") {
+  if (value === "iyzico" || value === "paytr" || value === "mock") {
     return value;
   }
-  return "mock";
+  return process.env.NODE_ENV === "production" ? "iyzico" : "mock";
 }
 
 export function iyzicoCharge() {
@@ -18,10 +24,8 @@ export function iyzicoCharge() {
       error: "iyzico anahtarı yok. Canlı çekim kapalı.",
     };
   }
-  return {
-    ok: false as const,
-    error: "iyzico imza doğrulaması bağlı değil. Canlı çekim kapalı.",
-  };
+  // Checkout Form + signed result check: lib/payments/iyzico.ts.
+  return { ok: true as const, error: null };
 }
 
 export function paytrCharge() {

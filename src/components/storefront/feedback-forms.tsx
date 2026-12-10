@@ -10,9 +10,12 @@ import {
   type FeedbackState,
 } from "@/app/(store)/urun/actions";
 import { StarMark } from "@/components/storefront/rating-summary";
+import {
+  invalidClass,
+  useFieldErrors,
+} from "@/components/storefront/use-field-errors";
 
-const fieldClass =
-  "mt-2 w-full rounded-2xl border border-line bg-card px-4 py-3 text-base text-espresso outline-none";
+const fieldClass = `mt-2 w-full rounded-2xl border border-line bg-card px-4 py-3 text-base text-espresso outline-none ${invalidClass}`;
 
 const buttonClass =
   "inline-flex h-11 items-center justify-center rounded-full bg-coffee px-5 text-sm text-background disabled:opacity-60";
@@ -43,10 +46,11 @@ export function ReviewForm({
   editing?: boolean;
 }) {
   const [state, action, pending] = useActionState(saveReview, {});
+  const { formProps, field, error } = useFieldErrors(state.fieldErrors);
   const [rating, setRating] = useState(initialRating);
 
   return (
-    <form action={action} className="mt-6 max-w-xl">
+    <form action={action} {...formProps} className="mt-6 max-w-xl">
       <input type="hidden" name="slug" value={slug} />
       <input type="hidden" name="rating" value={rating > 0 ? rating : ""} />
       <fieldset>
@@ -74,7 +78,10 @@ export function ReviewForm({
       </fieldset>
       <label className="mt-4 block text-sm text-espresso">
         Yorumun
+        <span className="block text-xs text-muted">En az 10 karakter.</span>
+        {error("body")}
         <textarea
+          {...field("body")}
           name="body"
           required
           minLength={10}
@@ -102,6 +109,7 @@ export function ReviewForm({
 
 export function QuestionForm({ slug }: { slug: string }) {
   const [state, action, pending] = useActionState(askQuestion, {});
+  const { formProps, field, error } = useFieldErrors(state.fieldErrors);
   const formRef = useRef<HTMLFormElement>(null);
 
   useEffect(() => {
@@ -111,11 +119,19 @@ export function QuestionForm({ slug }: { slug: string }) {
   }, [state]);
 
   return (
-    <form ref={formRef} action={action} className="mt-6 max-w-xl">
+    <form
+      ref={formRef}
+      action={action}
+      {...formProps}
+      className="mt-6 max-w-xl"
+    >
       <input type="hidden" name="slug" value={slug} />
       <label className="block text-sm text-espresso">
         Sorun
+        <span className="block text-xs text-muted">En az 10 karakter.</span>
+        {error("body")}
         <textarea
+          {...field("body")}
           name="body"
           required
           minLength={10}
@@ -147,21 +163,28 @@ export function OwnQuestion({
 }) {
   const [editing, setEditing] = useState(false);
   const [confirming, setConfirming] = useState(false);
-  const [editState, editAction, editPending] = useActionState(updateQuestion, {});
+  const [editState, editAction, editPending] = useActionState(
+    updateQuestion,
+    {},
+  );
   const [deleteState, deleteAction, deletePending] = useActionState(
     deleteQuestion,
     {},
   );
+  const edit = useFieldErrors(editState.fieldErrors);
 
   return (
     <div className="mt-3">
       {editing ? (
-        <form action={editAction} className="max-w-xl">
+        <form action={editAction} {...edit.formProps} className="max-w-xl">
           <input type="hidden" name="slug" value={slug} />
           <input type="hidden" name="questionId" value={questionId} />
           <label className="block text-sm text-espresso">
             Sorun
+            <span className="block text-xs text-muted">En az 10 karakter.</span>
+            {edit.error("body")}
             <textarea
+              {...edit.field("body")}
               name="body"
               required
               minLength={10}
@@ -172,7 +195,11 @@ export function OwnQuestion({
             />
           </label>
           <div className="mt-3 flex gap-3">
-            <button type="submit" disabled={editPending} className={buttonClass}>
+            <button
+              type="submit"
+              disabled={editPending}
+              className={buttonClass}
+            >
               {editPending ? "Kaydediliyor" : "Kaydet"}
             </button>
             <button
@@ -246,6 +273,7 @@ export function AnswerForm({
   fieldLabel?: string;
 }) {
   const [state, action, pending] = useActionState(answerQuestion, {});
+  const { formProps, field, error } = useFieldErrors(state.fieldErrors);
   const [open, setOpen] = useState(false);
   const formRef = useRef<HTMLFormElement>(null);
 
@@ -268,13 +296,22 @@ export function AnswerForm({
   }
 
   return (
-    <form ref={formRef} action={action} className="mt-3 max-w-xl">
+    <form
+      ref={formRef}
+      action={action}
+      {...formProps}
+      className="mt-3 max-w-xl"
+    >
       <input type="hidden" name="slug" value={slug} />
       <input type="hidden" name="questionId" value={questionId} />
-      {parentId ? <input type="hidden" name="parentId" value={parentId} /> : null}
+      {parentId ? (
+        <input type="hidden" name="parentId" value={parentId} />
+      ) : null}
       <label className="block text-sm text-espresso">
         {fieldLabel}
+        {error("body")}
         <textarea
+          {...field("body")}
           name="body"
           required
           minLength={2}

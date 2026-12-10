@@ -11,14 +11,19 @@ export function offerLabel(offer: ProductOffer) {
   return `${offer.minQuantity} ürün alana %${offer.percent} indirim`;
 }
 
-export async function offersForProducts(productIds: string[]) {
+// Pass the transaction client when called inside a transaction, otherwise the
+// query waits for a second pool connection while the transaction holds one.
+export async function offersForProducts(
+  productIds: string[],
+  db: Pick<typeof prisma, "offerProduct"> = prisma,
+) {
   const unique = [...new Set(productIds)];
   const map = new Map<string, ProductOffer>();
   if (unique.length === 0) {
     return map;
   }
 
-  const rows = await prisma.offerProduct.findMany({
+  const rows = await db.offerProduct.findMany({
     where: { productId: { in: unique }, offer: { active: true } },
     select: {
       productId: true,
@@ -54,12 +59,30 @@ export async function recentBuyers(productId: string) {
   return rows.length;
 }
 
-export async function productDemand(productId: string) {
+/**
+ * How many other people have the product in a cart or wishlist. One cart or
+ * wishlist counts once (a cart holding two sizes is one person), only lists
+ * touched in the last 7 days count, and the visitor's own list is left out so
+ * nobody is shown themselves as "demand".
+ */
+export async function productDemand(
+  productId: string,
+  own: { inCart: boolean; inWishlist: boolean },
+) {
+  const recent = { updatedAt: { gte: new Date(Date.now() - 7 * 86_400_000) } };
   const [carts, wishlists] = await Promise.all([
-    prisma.cartItem.count({
-      where: { productId, quantity: { gt: 0 } },
+    prisma.cart.count({
+      where: {
+        items: { some: { productId, quantity: { gt: 0 } } },
+        ...recent,
+      },
     }),
-    prisma.wishlistItem.count({ where: { productId } }),
+    prisma.wishlist.count({
+      where: { items: { some: { productId } }, ...recent },
+    }),
   ]);
-  return { carts, wishlists };
+  return {
+    carts: Math.max(carts - (own.inCart ? 1 : 0), 0),
+    wishlists: Math.max(wishlists - (own.inWishlist ? 1 : 0), 0),
+  };
 }

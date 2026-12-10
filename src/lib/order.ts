@@ -9,7 +9,10 @@ import { cartCookieName } from "@/lib/cart-cookie";
 import { prisma } from "@/lib/db";
 import { formatPrice } from "@/lib/format";
 import { offersForProducts } from "@/lib/offer";
+import { activeProvider } from "@/lib/payments/providers";
 import { lira, quoteCart, type QuoteCoupon } from "@/lib/quote";
+import { after } from "next/server";
+import { sendOrderMail } from "@/lib/order-mail";
 import { unitLiraFromLabel, type AreaRates } from "@/lib/size-price";
 
 export type CheckoutDetails = {
@@ -21,10 +24,18 @@ export type CheckoutDetails = {
   addressLine: string;
   postalCode: string;
   note: string;
+  giftNote?: string;
+  billingSeparate?: "on";
+  billingName: string;
+  billingCity: string;
+  billingDistrict: string;
+  billingAddressLine: string;
+  billingPostalCode: string;
   invoiceType: InvoiceType;
   companyName: string;
   taxNumber: string;
   taxOffice: string;
+  acceptTerms: "on";
 };
 
 class OrderError extends Error {}
@@ -66,7 +77,11 @@ function sizedUnitKurus(
   sizeLabel: string,
 ) {
   return toKurus(
-    unitLiraFromLabel(Number(product.price.toString()), sizeLabel, areaRates(product)),
+    unitLiraFromLabel(
+      Number(product.price.toString()),
+      sizeLabel,
+      areaRates(product),
+    ),
   );
 }
 
@@ -87,6 +102,7 @@ export async function placeOrder(
     try {
       const lookupToken = await createOrder(token, details, userId);
       revalidatePath("/", "layout");
+      after(() => sendOrderMail({ lookupToken }, "placed"));
       return { token: lookupToken };
     } catch (error) {
       if (error instanceof OrderError) {
@@ -180,6 +196,9 @@ async function createOrder(
 
     let coupon: QuoteCoupon | null = null;
     if (cart.coupon) {
+      // Row lock: concurrent checkouts with the same coupon wait here, so the
+      // usage count below and the usage insert stay consistent.
+      await tx.$queryRaw`SELECT "id" FROM "Coupon" WHERE "id" = ${cart.coupon.id} FOR UPDATE`;
       const [usageCount, perUserCount] = await Promise.all([
         tx.couponUsage.count({ where: { couponId: cart.coupon.id } }),
         cart.coupon.perUserLimit === null
@@ -209,6 +228,7 @@ async function createOrder(
 
     const offers = await offersForProducts(
       cart.items.map((item) => item.productId),
+      tx,
     );
     const quoted = quoteCart({
       lines: cart.items.map((item) => {
@@ -244,22 +264,8 @@ async function createOrder(
       );
     }
 
-    for (const item of cart.items) {
-      const moved = await tx.product.updateMany({
-        where: {
-          id: item.productId,
-          status: "ACTIVE",
-          stock: { gte: item.quantity },
-        },
-        data: { stock: { decrement: item.quantity } },
-      });
-      if (moved.count !== 1) {
-        throw new OrderError(
-          "Sepetteki bir parçanın stoğu yetmiyor. Sepeti güncelleyin.",
-        );
-      }
-    }
-
+    // Stock is not reserved here; it is taken when the payment succeeds
+    // (lib/payments/settle.ts) or an admin moves the order out of PENDING.
     const lookupToken = randomBytes(32).toString("base64url");
     const order = await tx.order.create({
       data: {
@@ -274,12 +280,24 @@ async function createOrder(
         addressLine: details.addressLine,
         postalCode: details.postalCode || null,
         note: details.note || null,
+        giftNote: details.giftNote || null,
+        // Null billing fields mean "same as the delivery address".
+        ...(details.billingSeparate
+          ? {
+              billingName: details.billingName,
+              billingCity: details.billingCity,
+              billingDistrict: details.billingDistrict,
+              billingAddressLine: details.billingAddressLine,
+              billingPostalCode: details.billingPostalCode || null,
+            }
+          : {}),
         invoiceType: details.invoiceType,
         companyName:
           details.invoiceType === "COMPANY" ? details.companyName : null,
         taxNumber: details.invoiceType === "COMPANY" ? details.taxNumber : null,
         taxOffice: details.invoiceType === "COMPANY" ? details.taxOffice : null,
         status: "PENDING",
+        termsAcceptedAt: new Date(),
         subtotal: money(quoted.subtotalKurus),
         discount: money(quoted.discountKurus),
         shippingFee: money(quoted.shippingKurus),
@@ -310,7 +328,7 @@ async function createOrder(
           create: {
             status: "PENDING",
             amount: money(quoted.totalKurus),
-            provider: "mock",
+            provider: activeProvider(),
           },
         },
         ...(cart.coupon && quoted.couponDiscountKurus > 0

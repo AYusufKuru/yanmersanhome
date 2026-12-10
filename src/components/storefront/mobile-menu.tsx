@@ -1,6 +1,7 @@
 "use client";
 
 import Link from "next/link";
+import { seller } from "@/lib/seller";
 import { useEffect, useState } from "react";
 import { createPortal } from "react-dom";
 import { CloseIcon } from "./icons";
@@ -82,6 +83,24 @@ export function MobileMenu({ categories, open, onClose }: MobileMenuProps) {
               {category.name}
             </Link>
           ))}
+        </nav>
+
+        <nav
+          aria-label="Yardım"
+          className="mt-8 grid gap-1 border-t border-line pt-6 text-base text-espresso"
+        >
+          <Link href="/iletisim" onClick={onClose} className="py-2">
+            İletişim
+          </Link>
+          <Link href="/teslimat-iade" onClick={onClose} className="py-2">
+            Teslimat ve iade
+          </Link>
+          <Link href="/hakkimizda" onClick={onClose} className="py-2">
+            Hakkımızda
+          </Link>
+          <a href={seller.phoneHref} className="py-2 text-coffee">
+            Bizi arayın: {seller.phone}
+          </a>
         </nav>
 
         <div className="mt-auto flex gap-6 text-sm text-muted">

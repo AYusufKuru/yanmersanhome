@@ -148,6 +148,15 @@ body {
   outline-offset: 3px;
 }
 
+/* Form fields drop the outline in their classes for a softer border; keep a
+   clear keyboard/typing focus ring anyway (unlayered, so it wins). */
+input:focus-visible,
+textarea:focus-visible,
+select:focus-visible {
+  outline: 2px solid var(--coffee);
+  outline-offset: 1px;
+}
+
 .search-field::-webkit-search-decoration,
 .search-field::-webkit-search-cancel-button,
 .search-field::-webkit-search-results-button {

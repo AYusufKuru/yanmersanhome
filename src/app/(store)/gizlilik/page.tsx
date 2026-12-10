@@ -1,36 +1,67 @@
 import type { Metadata } from "next";
-import { LegalPage } from "@/components/storefront/legal-page";
-import { seller } from "@/lib/seller";
+import Link from "next/link";
+import { LegalHeading, LegalPage } from "@/components/storefront/legal-page";
+import { getSellerProfile, paymentSentence } from "@/lib/legal-identity";
+import { pageMetadata } from "@/lib/seo";
 
-export const metadata: Metadata = { title: "Gizlilik sözleşmesi" };
+export const metadata: Metadata = pageMetadata({
+  title: "Gizlilik politikası",
+  description:
+    "Yanmersanhome gizlilik politikası: çerezler ve izin, kart bilgilerinin korunması, veri paylaşımı ve site güvenliği.",
+  path: "/gizlilik",
+});
+// Reads seller identity from site settings on each request.
+export const instant = false;
 
-export default function PrivacyPage() {
+export default async function PrivacyPage() {
+  const profile = await getSellerProfile();
+
   return (
-    <LegalPage title="Gizlilik sözleşmesi">
+    <LegalPage title="Gizlilik politikası">
       <p>
-        {seller.name}, sipariş ve hesap işlemleri için ad, e-posta, telefon ve
-        teslimat adresini alır. Bu bilgiler siparişi hazırlamak, kargoya vermek,
-        ödeme kaydını tutmak ve gerektiğinde sizinle yazışmak için kullanılır.
+        {profile.brand}, sipariş ve hesap işlemleri için ad soyad, e-posta,
+        telefon ve teslimat adresini alır. Bu bilgiler siparişi hazırlamak,
+        kargoya vermek, ödeme kaydını tutmak ve gerektiğinde sizinle yazışmak
+        için kullanılır. Hangi verinin hangi amaç ve hukuki sebeple işlendiği,
+        kimlere aktarıldığı ve haklarınız{" "}
+        <Link href="/kvkk" className="text-coffee underline">
+          KVKK aydınlatma metninde
+        </Link>{" "}
+        ayrıntılı yazılıdır.
       </p>
+
+      <LegalHeading>Ödeme ve kart bilgileri</LegalHeading>
       <p>
-        Ödeme, iyzico altyapısı üzerinden alınır. Kart numarası ve güvenlik kodu
-        sitede saklanmaz. Ödeme kuruluşu, işlemi gerçekleştirmek için gerekli
-        kart ve tutar bilgisini kendi sistemi içinde işler.
+        {paymentSentence()} Kart numarası ve güvenlik kodu bu sitede istenmez ve
+        saklanmaz; kartlı ödemede bu bilgiler yalnızca ödeme kuruluşunun
+        sisteminde işlenir.
       </p>
+
+      <LegalHeading>Çerezler</LegalHeading>
       <p>
-        Site, sepeti ve oturumu hatırlamak için çerez kullanır. Ziyaret
-        ölçümü, çerez tercihiniz açıkken çalışır. Tarayıcıdan çerezleri
-        silebilirsiniz; bu durumda sepet ve oturum sıfırlanabilir.
+        Zorunlu çerezler sepeti, oturumu ve çerez tercihinizi hatırlar; bunlar
+        olmadan sepet ve hesap çalışmaz. Google ve Meta ölçüm çerezleri yalnızca
+        çerez bildiriminde “Analitik ve reklam” seçeneğini seçerseniz yüklenir.
+        Sipariş ve şifre sıfırlama sayfalarında ölçüm hiç çalışmaz. Tercihinizi
+        sayfa altındaki “Çerez tercihi” bağlantısıyla istediğiniz an
+        değiştirebilirsiniz.
       </p>
+
+      <LegalHeading>Paylaşım</LegalHeading>
       <p>
-        Bilgiler, yasal zorunluluk ve sipariş kaydının saklanması dışında üçüncü
-        kişilere satılmaz. Kargo firması yalnızca teslimat için gerekli ad ve
-        telefonu görür.
+        Bilgiler satılmaz. Kargo şirketi teslimat için ad soyad, telefon ve
+        adresi görür. Ödeme kuruluşu, barındırma ve e-posta hizmeti
+        sağlayıcıları yalnızca işlerini yapmak için gereken bilgiye erişir.
+        Yasal talep hâlinde yetkili kurumlara bilgi verilir.
       </p>
+
+      <LegalHeading>Güvenlik ve saklama</LegalHeading>
       <p>
-        Bilgilerinize erişmek, düzeltilmesini veya silinmesini istemek için{" "}
-        {seller.email} adresine yazabilirsiniz. Yasal saklama süresi dolmadan
-        sipariş kaydı silinemez.
+        Site SSL ile şifrelenir. Şifreler geri çevrilemez biçimde saklanır,
+        oturum çerezleri tarayıcı betiklerine kapalıdır ve art arda hatalı
+        girişler geçici olarak engellenir. Sipariş kayıtları yasal saklama
+        süresi dolmadan silinemez; diğer bilgilerinizin düzeltilmesini veya
+        silinmesini {profile.email} adresinden isteyebilirsiniz.
       </p>
     </LegalPage>
   );

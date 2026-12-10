@@ -16,6 +16,7 @@ const guest = {
   companyName: "",
   taxNumber: "",
   taxOffice: "",
+  acceptTerms: "on",
 };
 
 describe("sipariş formu", () => {
@@ -37,6 +38,54 @@ describe("sipariş formu", () => {
     if (!parsed.success) {
       assert.match(checkoutIssue(parsed.error), /ünvan|Vergi|vergi/i);
     }
+  });
+
+  it("sözleşme onayı olmadan siparişi reddeder", () => {
+    for (const acceptTerms of [undefined, null, "", "off"]) {
+      const parsed = checkoutSchema.safeParse({ ...guest, acceptTerms });
+      assert.equal(parsed.success, false);
+      if (!parsed.success) {
+        assert.match(
+          checkoutIssue(parsed.error),
+          /ön bilgilendirme formunu ve mesafeli satış sözleşmesini onaylayın/,
+        );
+      }
+    }
+  });
+
+  it("fatura adresi teslimat adresiyle aynıysa ayrı adres istemez", () => {
+    const parsed = checkoutSchema.safeParse({ ...guest });
+    assert.equal(parsed.success, true);
+  });
+
+  it("ayrı fatura adresinde eksik alanları işaretler", () => {
+    const parsed = checkoutSchema.safeParse({
+      ...guest,
+      billingSeparate: "on",
+      billingName: "Ayşe Deneme",
+      billingCity: "",
+      billingDistrict: "Bornova",
+      billingAddressLine: "Fatura sokak no 9",
+      billingPostalCode: "35a",
+    });
+    assert.equal(parsed.success, false);
+    if (!parsed.success) {
+      const fields = parsed.error.issues.map((issue) => issue.path[0]);
+      assert.deepEqual(fields.sort(), ["billingCity", "billingPostalCode"]);
+    }
+  });
+
+  it("ayrı fatura adresini kabul eder", () => {
+    const parsed = checkoutSchema.parse({
+      ...guest,
+      billingSeparate: "on",
+      billingName: "Deneme Ltd.",
+      billingCity: "İzmir",
+      billingDistrict: "Bornova",
+      billingAddressLine: "Fatura sokak no 9",
+      billingPostalCode: "",
+    });
+    assert.equal(parsed.billingCity, "İzmir");
   });
 
   it("kısa takip numarasını reddeder", () => {

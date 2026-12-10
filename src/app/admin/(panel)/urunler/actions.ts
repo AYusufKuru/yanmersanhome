@@ -11,6 +11,7 @@ import {
 } from "@/lib/admin/images";
 import { isUniqueConflict } from "@/lib/admin/labels";
 import { prisma } from "@/lib/db";
+import { notifyStockAlerts } from "@/lib/stock-alert";
 import { slugify } from "@/lib/slug";
 
 export type FormState = { error?: string };
@@ -25,7 +26,6 @@ function readProduct(formData: FormData) {
     description: formData.get("description"),
     details: formData.get("details"),
     price: formData.get("price"),
-    compareAtPrice: formData.get("compareAtPrice"),
     defaultWidth: formData.get("defaultWidth"),
     defaultHeight: formData.get("defaultHeight"),
     areaIncrease: formData.get("areaIncrease"),
@@ -143,7 +143,9 @@ export async function createProduct(
         description: parsed.data.description,
         details: parsed.data.details,
         price: parsed.data.price,
-        compareAtPrice: parsed.data.compareAtPrice,
+        // Old prices come from the price history only (30-day lowest).
+        compareAtPrice: null,
+        priceHistory: { create: { price: parsed.data.price } },
         sku: parsed.data.sku,
         stock: parsed.data.stock,
         defaultWidth: parsed.data.defaultWidth,
@@ -191,7 +193,11 @@ export async function updateProduct(
 
   const current = await prisma.product.findUnique({
     where: { id },
-    select: { id: true, images: { select: { id: true, url: true } } },
+    select: {
+      id: true,
+      stock: true,
+      images: { select: { id: true, url: true } },
+    },
   });
   if (!current) {
     return { error: "Ürün bulunamadı." };
@@ -217,6 +223,12 @@ export async function updateProduct(
   }
 
   try {
+    const before = await prisma.product.findUnique({
+      where: { id },
+      select: { price: true },
+    });
+    const priceChanged =
+      !before || Number(before.price) !== Number(parsed.data.price);
     await prisma.product.update({
       where: { id },
       data: {
@@ -226,7 +238,10 @@ export async function updateProduct(
         description: parsed.data.description,
         details: parsed.data.details,
         price: parsed.data.price,
-        compareAtPrice: parsed.data.compareAtPrice,
+        compareAtPrice: null,
+        ...(priceChanged
+          ? { priceHistory: { create: { price: parsed.data.price } } }
+          : {}),
         sku: parsed.data.sku,
         stock: parsed.data.stock,
         defaultWidth: parsed.data.defaultWidth,
@@ -261,6 +276,11 @@ export async function updateProduct(
     }
     console.error("Ürün güncellenemedi.");
     return { error: "Ürün güncellenemedi." };
+  }
+
+  if (current.stock < 1 && parsed.data.stock > 0) {
+    // Back in stock: mail everyone who asked on the product page.
+    await notifyStockAlerts(id);
   }
 
   revalidatePath("/admin/urunler");

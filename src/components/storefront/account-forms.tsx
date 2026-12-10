@@ -1,6 +1,6 @@
 "use client";
 
-import { useActionState, useState } from "react";
+import { type ReactNode, useActionState, useState } from "react";
 import Link from "next/link";
 import {
   changePassword,
@@ -13,9 +13,12 @@ import {
   updateProfile,
   type AccountState,
 } from "@/app/(store)/hesap/actions";
+import {
+  invalidClass,
+  useFieldErrors,
+} from "@/components/storefront/use-field-errors";
 
-const inputClass =
-  "mt-2 h-12 w-full rounded-2xl border border-line bg-card px-4 text-base text-espresso outline-none";
+const inputClass = `mt-2 h-12 w-full rounded-2xl border border-line bg-card px-4 text-base text-espresso outline-none ${invalidClass}`;
 
 const buttonClass =
   "inline-flex h-12 items-center justify-center rounded-full bg-coffee px-5 text-sm text-background disabled:opacity-60";
@@ -63,14 +66,29 @@ function EyeClosedIcon() {
   );
 }
 
+// Mirrors passwordSchema: 8-72 characters with a letter and a digit.
+const newPasswordRule = {
+  minLength: 8,
+  maxLength: 72,
+  pattern: "(?=.*[A-Za-z])(?=.*[0-9]).{8,72}",
+};
+
 function PasswordField({
   label,
   name,
   autoComplete,
+  error,
+  fieldProps,
+  strength,
 }: {
   label: string;
   name: string;
   autoComplete: string;
+  error?: ReactNode;
+  fieldProps?: object;
+  /** New-password fields: the strength rule, with its hint where the page
+   * does not state it already. */
+  strength?: "rule" | "rule-hint";
 }) {
   const [visible, setVisible] = useState(false);
   const [filled, setFilled] = useState(false);
@@ -78,8 +96,16 @@ function PasswordField({
   return (
     <label className="min-w-0 text-sm text-espresso">
       {label}
+      {strength === "rule-hint" ? (
+        <span className="block text-xs text-muted">
+          En az 8 karakter, bir harf ve bir rakam.
+        </span>
+      ) : null}
+      {error}
       <span className="relative mt-2 block">
         <input
+          {...fieldProps}
+          {...(strength ? newPasswordRule : {})}
           name={name}
           type={visible ? "text" : "password"}
           required
@@ -91,7 +117,7 @@ function PasswordField({
               setVisible(false);
             }
           }}
-          className={`h-12 w-full rounded-2xl border border-line bg-card pl-4 text-base text-espresso outline-none ${filled ? "pr-11" : "pr-4"}`}
+          className={`h-12 w-full rounded-2xl border border-line bg-card pl-4 text-base text-espresso outline-none ${invalidClass} ${filled ? "pr-11" : "pr-4"}`}
         />
         {filled ? (
           <button
@@ -125,13 +151,18 @@ function Alert({ state }: { state: AccountState }) {
 
 export function RegisterForm() {
   const [state, action, pending] = useActionState(registerCustomer, {});
+  const { formProps, field, error } = useFieldErrors(state.fieldErrors);
 
   return (
-    <form action={action} className="mt-4 grid gap-4">
+    <form action={action} {...formProps} className="mt-4 grid gap-4">
       <Alert state={state} />
       <label className="text-sm text-espresso">
         Ad soyad
+        {error("name")}
         <input
+          {...field("name")}
+          minLength={2}
+          maxLength={80}
           name="name"
           required
           autoComplete="name"
@@ -140,7 +171,9 @@ export function RegisterForm() {
       </label>
       <label className="text-sm text-espresso">
         E-posta
+        {error("email")}
         <input
+          {...field("email")}
           name="email"
           type="email"
           required
@@ -151,7 +184,9 @@ export function RegisterForm() {
       </label>
       <label className="text-sm text-espresso">
         Telefon
+        {error("phone")}
         <input
+          {...field("phone")}
           name="phone"
           type="tel"
           autoComplete="tel"
@@ -159,34 +194,57 @@ export function RegisterForm() {
           className={inputClass}
         />
       </label>
-      <div className="grid grid-cols-2 gap-3">
+      <div className="grid grid-cols-2 items-end gap-3">
         <PasswordField
+          error={error("password")}
+          fieldProps={field("password")}
+          strength="rule"
           label="Şifre"
           name="password"
           autoComplete="new-password"
         />
         <PasswordField
+          error={error("confirmPassword")}
+          fieldProps={field("confirmPassword")}
           label="Şifre tekrar"
           name="confirmPassword"
           autoComplete="new-password"
         />
       </div>
+      <p className="text-sm leading-6 text-muted">
+        Üyelikte verdiğiniz kişisel veriler{" "}
+        <Link href="/kvkk" className="text-coffee underline">
+          KVKK aydınlatma metnine
+        </Link>{" "}
+        göre işlenir.
+      </p>
       <button type="submit" disabled={pending} className={buttonClass}>
-        {pending ? "Açılıyor" : "Hesap aç"}
+        {pending ? "Oluşturuluyor" : "Hesap oluştur"}
       </button>
     </form>
   );
 }
 
-export function CustomerLoginForm() {
+export function CustomerLoginForm({
+  backToCheckout = false,
+}: {
+  /** Signed in from checkout: return there instead of the account page. */
+  backToCheckout?: boolean;
+} = {}) {
   const [state, action, pending] = useActionState(loginCustomer, {});
+  const { formProps, field, error } = useFieldErrors(state.fieldErrors);
 
   return (
-    <form action={action} className="mt-4 grid gap-4">
+    <form action={action} {...formProps} className="mt-4 grid gap-4">
+      {backToCheckout ? (
+        <input type="hidden" name="sonra" value="odeme" />
+      ) : null}
       <Alert state={state} />
       <label className="text-sm text-espresso">
         E-posta
+        {error("email")}
         <input
+          {...field("email")}
           name="email"
           type="email"
           required
@@ -196,6 +254,8 @@ export function CustomerLoginForm() {
         />
       </label>
       <PasswordField
+        error={error("password")}
+        fieldProps={field("password")}
         label="Şifre"
         name="password"
         autoComplete="current-password"
@@ -212,9 +272,10 @@ export function CustomerLoginForm() {
 
 export function PasswordResetRequestForm() {
   const [state, action, pending] = useActionState(requestPasswordReset, {});
+  const { formProps, field, error } = useFieldErrors(state.fieldErrors);
 
   return (
-    <form action={action} className="mt-4 grid gap-4">
+    <form action={action} {...formProps} className="mt-4 grid gap-4">
       {state.sent ? (
         <p className="text-sm text-success">
           Bu adres kayıtlıysa sıfırlama bağlantısı gönderildi.
@@ -224,7 +285,9 @@ export function PasswordResetRequestForm() {
       )}
       <label className="text-sm text-espresso">
         E-posta
+        {error("email")}
         <input
+          {...field("email")}
           name="email"
           type="email"
           required
@@ -242,17 +305,23 @@ export function PasswordResetRequestForm() {
 
 export function PasswordResetForm({ token }: { token: string }) {
   const [state, action, pending] = useActionState(resetPassword, {});
+  const { formProps, field, error } = useFieldErrors(state.fieldErrors);
 
   return (
-    <form action={action} className="mt-4 grid gap-4">
+    <form action={action} {...formProps} className="mt-4 grid gap-4">
       <Alert state={state} />
       <input type="hidden" name="token" value={token} />
       <PasswordField
+        error={error("password")}
+        fieldProps={field("password")}
+        strength="rule"
         label="Yeni şifre"
         name="password"
         autoComplete="new-password"
       />
       <PasswordField
+        error={error("confirmPassword")}
+        fieldProps={field("confirmPassword")}
         label="Yeni şifre, yeniden"
         name="confirmPassword"
         autoComplete="new-password"
@@ -265,22 +334,36 @@ export function PasswordResetForm({ token }: { token: string }) {
 }
 
 export function GuestLookupForm({ compact = false }: { compact?: boolean }) {
-  const [state, action, pending] = useActionState(lookupGuestOrder, {});
+  // Full page load on purpose: the order URL holds a secret token and must not
+  // be seen by analytics that may already be loaded on this page.
+  const [state, action, pending] = useActionState(
+    async (previous: AccountState, formData: FormData) => {
+      const next = await lookupGuestOrder(previous, formData);
+      if (next.redirectTo) {
+        window.location.assign(next.redirectTo);
+      }
+      return next;
+    },
+    {},
+  );
+  const { formProps, field, error } = useFieldErrors(state.fieldErrors);
   const fieldClass = compact
-    ? "mt-1.5 h-10 w-full rounded-2xl border border-line bg-card px-4 text-base text-espresso outline-none"
+    ? `mt-1.5 h-10 w-full rounded-2xl border border-line bg-card px-4 text-base text-espresso outline-none ${invalidClass}`
     : inputClass;
 
   return (
     <form
       action={action}
-      className={
-        compact ? "mt-3 grid gap-3 sm:grid-cols-2" : "mt-4 grid gap-4"
-      }
+      {...formProps}
+      className={compact ? "mt-3 grid gap-3 sm:grid-cols-2" : "mt-4 grid gap-4"}
     >
       <Alert state={state} />
       <label className="text-sm text-espresso">
         Sipariş numarası
+        {error("number")}
         <input
+          {...field("number")}
+          pattern="[Yy][Mm]-[0-9A-Fa-f]{8}"
           name="number"
           required
           autoComplete="off"
@@ -290,7 +373,9 @@ export function GuestLookupForm({ compact = false }: { compact?: boolean }) {
       </label>
       <label className="text-sm text-espresso">
         E-posta
+        {error("email")}
         <input
+          {...field("email")}
           name="email"
           type="email"
           required
@@ -301,7 +386,9 @@ export function GuestLookupForm({ compact = false }: { compact?: boolean }) {
       <button
         type="submit"
         disabled={pending}
-        className={compact ? `${buttonClass} col-span-full w-full` : buttonClass}
+        className={
+          compact ? `${buttonClass} col-span-full w-full` : buttonClass
+        }
       >
         {pending ? "Aranıyor" : "Siparişi aç"}
       </button>
@@ -311,13 +398,18 @@ export function GuestLookupForm({ compact = false }: { compact?: boolean }) {
 
 export function ProfileForm({ name, phone }: { name: string; phone: string }) {
   const [state, action, pending] = useActionState(updateProfile, {});
+  const { formProps, field, error } = useFieldErrors(state.fieldErrors);
 
   return (
-    <form action={action} className="grid gap-4">
+    <form action={action} {...formProps} className="grid gap-4">
       <Alert state={state} />
       <label className="text-sm text-espresso">
         Ad soyad
+        {error("name")}
         <input
+          {...field("name")}
+          minLength={2}
+          maxLength={80}
           name="name"
           required
           defaultValue={name}
@@ -327,7 +419,9 @@ export function ProfileForm({ name, phone }: { name: string; phone: string }) {
       </label>
       <label className="text-sm text-espresso">
         Telefon
+        {error("phone")}
         <input
+          {...field("phone")}
           name="phone"
           type="tel"
           defaultValue={phone}
@@ -344,21 +438,29 @@ export function ProfileForm({ name, phone }: { name: string; phone: string }) {
 
 export function PasswordForm() {
   const [state, action, pending] = useActionState(changePassword, {});
+  const { formProps, field, error } = useFieldErrors(state.fieldErrors);
 
   return (
-    <form action={action} className="grid gap-4">
+    <form action={action} {...formProps} className="grid gap-4">
       <Alert state={state} />
       <PasswordField
+        error={error("currentPassword")}
+        fieldProps={field("currentPassword")}
         label="Mevcut şifre"
         name="currentPassword"
         autoComplete="current-password"
       />
       <PasswordField
+        error={error("nextPassword")}
+        fieldProps={field("nextPassword")}
+        strength="rule-hint"
         label="Yeni şifre"
         name="nextPassword"
         autoComplete="new-password"
       />
       <PasswordField
+        error={error("confirmPassword")}
+        fieldProps={field("confirmPassword")}
         label="Yeni şifre, yeniden"
         name="confirmPassword"
         autoComplete="new-password"
@@ -370,55 +472,110 @@ export function PasswordForm() {
   );
 }
 
-export function AddressForm() {
+export type EditableAddress = {
+  id: string;
+  fullName: string;
+  phone: string;
+  city: string;
+  district: string;
+  line: string;
+  postalCode: string | null;
+};
+
+export function AddressForm({ address }: { address?: EditableAddress } = {}) {
   const [state, action, pending] = useActionState(createAddress, {});
+  const { formProps, field, error } = useFieldErrors(state.fieldErrors);
 
   return (
-    <form action={action} className="grid gap-4">
+    <form action={action} {...formProps} className="grid gap-4">
+      {address ? <input type="hidden" name="id" value={address.id} /> : null}
       <Alert state={state} />
       <label className="text-sm text-espresso">
         Ad soyad
+        {error("fullName")}
         <input
+          {...field("fullName")}
+          minLength={2}
+          maxLength={80}
           name="fullName"
           required
           autoComplete="name"
+          defaultValue={address?.fullName}
           className={inputClass}
         />
       </label>
       <label className="text-sm text-espresso">
         Telefon
+        {error("phone")}
         <input
+          {...field("phone")}
           name="phone"
           type="tel"
           required
           autoComplete="tel"
+          defaultValue={address?.phone}
           className={inputClass}
         />
       </label>
       <div className="grid gap-4 sm:grid-cols-2">
         <label className="text-sm text-espresso">
           Şehir
-          <input name="city" required className={inputClass} />
+          {error("city")}
+          <input
+            {...field("city")}
+            minLength={2}
+            maxLength={40}
+            name="city"
+            required
+            defaultValue={address?.city}
+            className={inputClass}
+          />
         </label>
         <label className="text-sm text-espresso">
           İlçe
-          <input name="district" required className={inputClass} />
+          {error("district")}
+          <input
+            {...field("district")}
+            minLength={2}
+            maxLength={40}
+            name="district"
+            required
+            defaultValue={address?.district}
+            className={inputClass}
+          />
         </label>
       </div>
       <label className="text-sm text-espresso">
         Açık adres
+        {error("line")}
         <textarea
+          {...field("line")}
+          minLength={5}
+          maxLength={300}
           name="line"
           required
-          className="mt-2 min-h-24 w-full rounded-2xl border border-line bg-card px-4 py-3 text-base text-espresso outline-none"
+          defaultValue={address?.line}
+          className={`mt-2 min-h-24 w-full rounded-2xl border border-line bg-card px-4 py-3 text-base text-espresso outline-none ${invalidClass}`}
         />
       </label>
       <label className="text-sm text-espresso">
         Posta kodu
-        <input name="postalCode" inputMode="numeric" className={inputClass} />
+        {error("postalCode")}
+        <input
+          {...field("postalCode")}
+          pattern="[0-9]{5}"
+          name="postalCode"
+          inputMode="numeric"
+          defaultValue={address?.postalCode ?? ""}
+          className={inputClass}
+        />
       </label>
       <button type="submit" disabled={pending} className={buttonClass}>
-        {pending ? "Kaydediliyor" : "Adresi kaydet"}
+        {pending
+          ? "Kaydediliyor"
+          : address
+            ? "Değişiklikleri kaydet"
+            : "Adresi kaydet"}
       </button>
     </form>
   );

@@ -13,6 +13,8 @@ export default function robots(): MetadataRoute.Robots {
         "/odeme",
         "/siparis",
         "/ara",
+        "/istek-listesi",
+        "/stok-bildirimi",
         "/api",
       ],
     },

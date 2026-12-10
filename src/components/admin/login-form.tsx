@@ -22,7 +22,7 @@ export function LoginForm() {
           required
           key={state.email ?? ""}
           defaultValue={state.email ?? ""}
-          className="mt-2 h-12 w-full rounded-2xl border border-line bg-card px-4 text-base text-espresso outline-none"
+          className="mt-2 h-10 w-full rounded-lg border border-line bg-card px-3 text-base sm:text-sm text-espresso outline-none focus:border-coffee focus:ring-2 focus:ring-coffee/15"
         />
       </div>
       <div>
@@ -35,7 +35,7 @@ export function LoginForm() {
           type="password"
           autoComplete="current-password"
           required
-          className="mt-2 h-12 w-full rounded-2xl border border-line bg-card px-4 text-base text-espresso outline-none"
+          className="mt-2 h-10 w-full rounded-lg border border-line bg-card px-3 text-base sm:text-sm text-espresso outline-none focus:border-coffee focus:ring-2 focus:ring-coffee/15"
         />
       </div>
       {state.error ? (
@@ -46,7 +46,7 @@ export function LoginForm() {
       <button
         type="submit"
         disabled={pending}
-        className="mt-2 inline-flex h-12 items-center justify-center rounded-full bg-coffee px-6 text-sm text-background disabled:opacity-60"
+        className="mt-2 inline-flex h-10 items-center justify-center rounded-lg bg-espresso font-medium hover:bg-coffee px-5 text-sm text-background disabled:opacity-60"
       >
         {pending ? "Giriş yapılıyor" : "Giriş yap"}
       </button>

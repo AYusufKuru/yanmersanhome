@@ -41,9 +41,17 @@ const banners: Record<string, { src: string; alt: string }> = {
 
 function Chevron({ direction }: { direction: "left" | "right" }) {
   return (
-    <svg viewBox="0 0 24 24" className="h-4 w-4 sm:h-6 sm:w-6" aria-hidden="true">
+    <svg
+      viewBox="0 0 24 24"
+      className="h-4 w-4 sm:h-6 sm:w-6"
+      aria-hidden="true"
+    >
       <path
-        d={direction === "right" ? "M9 5.5 15.5 12 9 18.5" : "M15 5.5 8.5 12 15 18.5"}
+        d={
+          direction === "right"
+            ? "M9 5.5 15.5 12 9 18.5"
+            : "M15 5.5 8.5 12 15 18.5"
+        }
         fill="none"
         stroke="currentColor"
         strokeWidth="2.2"
@@ -83,27 +91,20 @@ function RailActions({
           currency: "TRY",
         });
       }}
-      className="mt-3 grid gap-1.5"
+      className="mt-3"
     >
       <input type="hidden" name="slug" value={slug} />
       <input type="hidden" name="quantity" value="1" />
+      {/* One quiet action keeps the shelf calm; "Hemen al" lives on the
+          product page. */}
       <button
         type="submit"
         name="intent"
         value="cart"
         disabled={disabled}
-        className="inline-flex h-8 items-center justify-center rounded-full bg-coffee px-1 text-[9px] font-semibold tracking-[0.04em] text-[#fbf6ef] uppercase transition-colors hover:bg-[#74512e] disabled:opacity-45 sm:h-10 sm:px-3 sm:text-xs sm:tracking-[0.14em]"
+        className="inline-flex h-8 w-full items-center justify-center rounded-full border border-coffee/35 px-1 text-[9px] font-semibold tracking-[0.04em] text-coffee uppercase transition-colors hover:border-coffee hover:bg-coffee hover:text-[#fbf6ef] disabled:opacity-45 sm:h-9 sm:px-3 sm:text-[11px] sm:tracking-[0.14em]"
       >
         {pending ? "Ekleniyor" : "Sepete ekle"}
-      </button>
-      <button
-        type="submit"
-        name="intent"
-        value="buy"
-        disabled={disabled}
-        className="inline-flex h-8 items-center justify-center rounded-full bg-[#e2d0b6] px-1 text-[9px] font-semibold tracking-[0.04em] text-espresso uppercase transition-colors hover:bg-[#d4c0a4] disabled:opacity-45 sm:h-10 sm:px-3 sm:text-xs sm:tracking-[0.14em]"
-      >
-        Hemen al
       </button>
       {state.error ? (
         <p role="alert" className="text-[11px] text-danger">
@@ -142,19 +143,24 @@ function RailCard({ product }: { product: RailProduct }) {
           />
         </div>
       </div>
-      <Link href={`/urun/${product.slug}`} className="mt-2 block min-w-0 sm:mt-3">
-        <h4 className="font-display truncate text-sm text-espresso sm:text-xl">
+      <Link
+        href={`/urun/${product.slug}`}
+        className="mt-2 block min-w-0 sm:mt-3"
+      >
+        <h3 className="font-display line-clamp-2 text-sm leading-tight text-espresso sm:text-xl sm:leading-snug">
           {product.name}
-        </h4>
+        </h3>
       </Link>
-      <div className="mt-1">
-        <RatingSummary
-          ratingAverage={product.ratingAverage}
-          reviewCount={product.reviewCount}
-          questionCount={product.questionCount}
-          size="xs"
-        />
-      </div>
+      {product.reviewCount > 0 || product.questionCount > 0 ? (
+        <div className="mt-1">
+          <RatingSummary
+            ratingAverage={product.ratingAverage}
+            reviewCount={product.reviewCount}
+            questionCount={product.questionCount}
+            size="xs"
+          />
+        </div>
+      ) : null}
       <p className="mt-2 flex flex-wrap items-baseline gap-x-2">
         {product.stock > 0 ? (
           <span className="font-display text-base text-espresso sm:text-2xl">
@@ -167,7 +173,13 @@ function RailCard({ product }: { product: RailProduct }) {
           <span className="text-sm text-muted line-through">{compare}</span>
         ) : null}
       </p>
-      <RailActions slug={product.slug} stock={product.stock} price={product.price} />
+      {product.stock > 0 ? (
+        <RailActions
+          slug={product.slug}
+          stock={product.stock}
+          price={product.price}
+        />
+      ) : null}
     </article>
   );
 }
@@ -185,7 +197,8 @@ export function CollectionRail({
 }) {
   const scroller = useRef<HTMLDivElement>(null);
   const [atStart, setAtStart] = useState(true);
-  const [atEnd, setAtEnd] = useState(true);
+  // Assume more cards until measured, so "next" is never wrongly disabled.
+  const [atEnd, setAtEnd] = useState(products.length <= 1);
   const [arrowTop, setArrowTop] = useState(96);
   const banner = banners[slug];
 
@@ -210,9 +223,18 @@ export function CollectionRail({
     if (!node) {
       return;
     }
+    // The scroller keeps its own size while photos load and the cards
+    // widen, so watch the cards too, not only the scroller.
     const observer = new ResizeObserver(syncEdges);
     observer.observe(node);
-    return () => observer.disconnect();
+    for (const child of Array.from(node.children)) {
+      observer.observe(child);
+    }
+    window.addEventListener("load", syncEdges);
+    return () => {
+      observer.disconnect();
+      window.removeEventListener("load", syncEdges);
+    };
   }, [products.length]);
 
   function step(direction: 1 | -1) {
@@ -224,7 +246,9 @@ export function CollectionRail({
     const styles = window.getComputedStyle(node);
     const gap = Number.parseFloat(styles.columnGap || styles.gap || "0") || 0;
     const distance = card.getBoundingClientRect().width + gap;
-    const reduce = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    const reduce = window.matchMedia(
+      "(prefers-reduced-motion: reduce)",
+    ).matches;
     node.scrollBy({
       left: direction * distance,
       behavior: reduce ? "auto" : "smooth",
@@ -265,7 +289,9 @@ export function CollectionRail({
       </Link>
 
       <div className="mt-6 flex items-end justify-between gap-4 px-4 sm:px-10">
-        <h3 className="font-display text-2xl text-espresso sm:text-3xl">{name}</h3>
+        <h2 className="font-display text-2xl text-espresso sm:text-3xl">
+          {name}
+        </h2>
       </div>
 
       <div className="relative mt-5 px-4 sm:px-10">

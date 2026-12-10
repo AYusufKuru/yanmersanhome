@@ -2,7 +2,7 @@
 
 import Image from "next/image";
 import Link from "next/link";
-import { useActionState } from "react";
+import { useActionState, useState } from "react";
 import {
   removeCoupon,
   removeFromCart,
@@ -10,8 +10,12 @@ import {
   updateCartQuantity,
 } from "@/app/(store)/sepet/actions";
 import { WishlistButton } from "@/components/storefront/wishlist-button";
-import type { CartView, CartViewLine } from "@/lib/cart-view";
-import { formatPrice } from "@/lib/format";
+import {
+  freeShippingProgress,
+  type CartView,
+  type CartViewLine,
+} from "@/lib/cart-view";
+import { formatPrice, formatSize } from "@/lib/format";
 
 function QuantityForm({
   productId,
@@ -58,6 +62,38 @@ function QuantityForm({
   );
 }
 
+/** Two steps, so a stray tap does not empty a line. */
+function RemoveLine({ line }: { line: CartViewLine }) {
+  const [asking, setAsking] = useState(false);
+  if (!asking) {
+    return (
+      <button
+        type="button"
+        onClick={() => setAsking(true)}
+        className="h-10 text-sm text-muted hover:text-espresso"
+      >
+        Kaldır
+      </button>
+    );
+  }
+  return (
+    <form action={removeFromCart} className="flex items-center gap-3 text-sm">
+      <input type="hidden" name="productId" value={line.productId} />
+      <input type="hidden" name="sizeLabel" value={line.sizeLabel} />
+      <button
+        type="button"
+        onClick={() => setAsking(false)}
+        className="h-10 text-muted hover:text-espresso"
+      >
+        Vazgeç
+      </button>
+      <button type="submit" className="h-10 font-medium text-danger">
+        Evet, kaldır
+      </button>
+    </form>
+  );
+}
+
 function LineItem({ line }: { line: CartViewLine }) {
   return (
     <li className="flex gap-4 py-5">
@@ -92,10 +128,20 @@ function LineItem({ line }: { line: CartViewLine }) {
             {formatPrice(line.lineTotal)}
           </p>
         </div>
-        <p className="mt-1 text-sm text-muted">
-          {line.sizeLabel ? `${line.sizeLabel} · ` : ""}
-          {formatPrice(line.unitPrice)}
-        </p>
+        {line.sizeLabel || line.quantity > 1 ? (
+          <p className="mt-1 text-sm text-muted">
+            {line.sizeLabel ? formatSize(line.sizeLabel) : ""}
+            {line.sizeLabel && line.quantity > 1 ? " · " : ""}
+            {line.quantity > 1
+              ? `${line.quantity} × ${formatPrice(line.unitPrice)}`
+              : ""}
+          </p>
+        ) : null}
+        {line.madeToOrder ? (
+          <p className="mt-1 text-xs text-coffee">
+            Özel ölçü: size özel kesilir, cayma hakkı yoktur.
+          </p>
+        ) : null}
         <div className="mt-auto flex items-center justify-between gap-3 pt-4">
           <QuantityForm
             productId={line.productId}
@@ -103,29 +149,43 @@ function LineItem({ line }: { line: CartViewLine }) {
             quantity={line.quantity}
             stock={line.stock}
           />
-          <form action={removeFromCart}>
-              <input type="hidden" name="productId" value={line.productId} />
-              <input type="hidden" name="sizeLabel" value={line.sizeLabel} />
-              <button
-                type="submit"
-                className="h-10 text-sm text-muted hover:text-espresso"
-              >
-                Kaldır
-              </button>
-            </form>
+          <RemoveLine line={line} />
         </div>
       </div>
     </li>
   );
 }
 
-function Summary({
-  cart,
-  idPrefix,
-}: {
-  cart: CartView;
-  idPrefix: string;
-}) {
+function FreeShipping({ cart }: { cart: CartView }) {
+  const progress = freeShippingProgress(cart);
+  if (!progress || !cart.lines.some((line) => line.available)) {
+    return null;
+  }
+  return (
+    <div className="mt-6 rounded-2xl bg-[#f3e6d6] px-4 py-3">
+      <p className="text-sm text-espresso">
+        {progress.remaining > 0
+          ? `Kargonun ücretsiz olması için ${formatPrice(progress.remaining)} daha ekleyin.`
+          : "Kargo ücretsiz."}
+      </p>
+      <div
+        className="mt-2 h-1.5 overflow-hidden rounded-full bg-white/70"
+        role="progressbar"
+        aria-label="Ücretsiz kargoya kalan tutar"
+        aria-valuemin={0}
+        aria-valuemax={100}
+        aria-valuenow={Math.round(progress.ratio * 100)}
+      >
+        <div
+          className="h-full rounded-full bg-coffee transition-[width] duration-500 ease-out motion-reduce:transition-none"
+          style={{ width: `${progress.ratio * 100}%` }}
+        />
+      </div>
+    </div>
+  );
+}
+
+function Summary({ cart, idPrefix }: { cart: CartView; idPrefix: string }) {
   const [couponState, couponAction, couponPending] = useActionState(
     submitCoupon,
     {},
@@ -133,65 +193,83 @@ function Summary({
   const canCheckout = cart.lines.some((line) => line.available);
 
   return (
-    <div className="rounded-3xl bg-card p-5 sm:p-6">
+    <div className="rounded-3xl border border-line bg-card p-5 sm:p-6">
       <p className="font-display text-2xl text-espresso">Özet</p>
-      <form action={couponAction} className="mt-5">
-        <label htmlFor={`${idPrefix}-kupon`} className="text-sm text-espresso">
-          Kupon kodu
-        </label>
-        <div className="mt-2 flex gap-2">
-          <input
-            id={`${idPrefix}-kupon`}
-            name="code"
-            defaultValue={cart.couponCode ?? ""}
-            autoComplete="off"
-            className="h-11 min-w-0 flex-1 rounded-full bg-background px-4 text-sm text-espresso uppercase outline-none placeholder:text-muted"
-            placeholder="Kod"
-          />
-          <button
-            type="submit"
-            disabled={couponPending}
-            className="h-11 shrink-0 rounded-full bg-espresso px-4 text-sm text-background disabled:opacity-60"
-          >
-            Uygula
-          </button>
-        </div>
-        {couponState.error ? (
-          <p role="alert" className="mt-2 text-sm text-danger">
-            {couponState.error}
-          </p>
-        ) : null}
-        {cart.couponMessage ? (
-          <p role="alert" className="mt-2 text-sm text-danger">
-            {cart.couponMessage}
-          </p>
-        ) : null}
-      </form>
-      {cart.couponCode ? (
-        <form action={removeCoupon} className="mt-2">
-          <button type="submit" className="h-10 text-sm text-muted">
-            Kuponu kaldır ({cart.couponCode})
-          </button>
+      <details
+        className="group mt-4"
+        open={
+          Boolean(cart.couponCode || couponState.error || cart.couponMessage) ||
+          undefined
+        }
+      >
+        <summary className="cursor-pointer list-none text-sm text-coffee underline underline-offset-2 [&::-webkit-details-marker]:hidden">
+          Kupon kodunuz var mı?
+        </summary>
+        <form action={couponAction} className="mt-3">
+          <label htmlFor={`${idPrefix}-kupon`} className="sr-only">
+            Kupon kodu
+          </label>
+          <div className="mt-2 flex gap-2">
+            <input
+              id={`${idPrefix}-kupon`}
+              name="code"
+              defaultValue={cart.couponCode ?? ""}
+              autoComplete="off"
+              className="h-11 min-w-0 flex-1 rounded-full bg-background px-4 text-sm text-espresso uppercase outline-none placeholder:text-muted"
+              placeholder="Kod"
+            />
+            <button
+              type="submit"
+              disabled={couponPending}
+              className="h-11 shrink-0 rounded-full bg-espresso px-4 text-sm text-background disabled:opacity-60"
+            >
+              Uygula
+            </button>
+          </div>
+          {couponState.error ? (
+            <p role="alert" className="mt-2 text-sm text-danger">
+              {couponState.error}
+            </p>
+          ) : null}
+          {cart.couponMessage ? (
+            <p role="alert" className="mt-2 text-sm text-danger">
+              {cart.couponMessage}
+            </p>
+          ) : null}
         </form>
-      ) : null}
+        {cart.couponCode ? (
+          <form action={removeCoupon} className="mt-2">
+            <button type="submit" className="h-10 text-sm text-muted">
+              Kuponu kaldır ({cart.couponCode})
+            </button>
+          </form>
+        ) : null}
+      </details>
 
+      <FreeShipping cart={cart} />
       <dl className="mt-6 space-y-3 text-sm">
         <div className="flex justify-between gap-4">
           <dt className="text-muted">Ara toplam</dt>
           <dd className="text-espresso">{formatPrice(cart.subtotal)}</dd>
         </div>
-        <div className="flex justify-between gap-4">
-          <dt className="text-muted">İndirim</dt>
-          <dd className="text-right text-espresso">
-            {formatPrice(cart.discount)}
-            {cart.offerNote ? (
-              <span className="mt-1 block text-xs text-coffee">{cart.offerNote}</span>
-            ) : null}
-          </dd>
-        </div>
+        {cart.discount > 0 || cart.offerNote ? (
+          <div className="flex justify-between gap-4">
+            <dt className="text-muted">İndirim</dt>
+            <dd className="text-right text-espresso">
+              {formatPrice(cart.discount)}
+              {cart.offerNote ? (
+                <span className="mt-1 block text-xs text-coffee">
+                  {cart.offerNote}
+                </span>
+              ) : null}
+            </dd>
+          </div>
+        ) : null}
         <div className="flex justify-between gap-4">
           <dt className="text-muted">Kargo</dt>
-          <dd className="text-espresso">{formatPrice(cart.shippingFee)}</dd>
+          <dd className="text-espresso">
+            {cart.shippingFee > 0 ? formatPrice(cart.shippingFee) : "Ücretsiz"}
+          </dd>
         </div>
         <div className="flex items-baseline justify-between gap-4 border-t border-line pt-4">
           <dt className="text-espresso">Toplam</dt>
@@ -200,12 +278,15 @@ function Summary({
           </dd>
         </div>
       </dl>
+      <p className="mt-2 text-xs text-muted">
+        Fiyatlar Türk lirasıdır ve KDV dahildir.
+      </p>
       {canCheckout ? (
         <Link
           href="/odeme"
           className="mt-6 inline-flex h-12 w-full items-center justify-center rounded-full bg-coffee text-sm text-background"
         >
-          Siparişi tamamla
+          Devam et
         </Link>
       ) : null}
       <p className="mt-4 text-sm leading-6 text-muted">
@@ -230,7 +311,11 @@ export function CartPanel({
 
   if (cart.lines.length === 0) {
     return (
-      <div className={variant === "page" ? "mx-auto max-w-lg py-16 text-center" : "py-4"}>
+      <div
+        className={
+          variant === "page" ? "mx-auto max-w-lg py-8 text-center" : "py-4"
+        }
+      >
         <p className="text-[11px] tracking-[0.18em] text-coffee uppercase">
           Sepet
         </p>
@@ -251,7 +336,7 @@ export function CartPanel({
   }
 
   const lines = (
-    <div className="rounded-3xl bg-card px-4 sm:px-6">
+    <div className="rounded-3xl border border-line bg-card px-4 sm:px-6">
       <ul className="divide-y divide-line">
         {available.map((line) => (
           <LineItem key={`${line.productId}-${line.sizeLabel}`} line={line} />
@@ -263,7 +348,7 @@ export function CartPanel({
             <li key={`${line.productId}-${line.sizeLabel}`} className="py-5">
               <p className="font-display text-lg text-espresso">
                 {line.name}
-                {line.sizeLabel ? ` · ${line.sizeLabel}` : ""}
+                {line.sizeLabel ? ` · ${formatSize(line.sizeLabel)}` : ""}
               </p>
               <p className="mt-1 text-sm text-muted">
                 Bu parça artık yayında değil veya stokta yok.
@@ -281,6 +366,16 @@ export function CartPanel({
             </li>
           ))}
         </ul>
+      ) : null}
+      {available.length === 0 ? (
+        <div className="border-t border-line py-5">
+          <Link
+            href="/"
+            className="inline-flex h-11 items-center rounded-full bg-coffee px-5 text-sm text-background"
+          >
+            Alışverişe devam et
+          </Link>
+        </div>
       ) : null}
     </div>
   );

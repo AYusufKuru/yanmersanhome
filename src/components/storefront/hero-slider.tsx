@@ -67,6 +67,7 @@ export function HeroSlider({ slides }: HeroSliderProps) {
         <div
           key={slide.id}
           aria-hidden={slideIndex !== index}
+          inert={slideIndex !== index}
           className={`absolute inset-0 transition-opacity duration-700 ${
             slideIndex === index
               ? "opacity-100"
@@ -88,9 +89,10 @@ export function HeroSlider({ slides }: HeroSliderProps) {
               <p className="text-xs tracking-[0.22em] text-cream uppercase">
                 {slide.eyebrow}
               </p>
-              <h1 className="font-display mt-3 text-4xl leading-tight sm:text-6xl">
+              {/* Not a heading: rotating slides would repeat the outline. */}
+              <p className="font-display mt-3 text-4xl leading-tight sm:text-6xl">
                 {slide.title}
-              </h1>
+              </p>
               <p className="mt-4 max-w-md text-base leading-7 text-cream">
                 {slide.text}
               </p>

@@ -1,0 +1,10 @@
+-- AlterTable
+ALTER TABLE "SiteSetting" ADD COLUMN     "legalName" TEXT NOT NULL DEFAULT '',
+ADD COLUMN     "mersisNo" TEXT NOT NULL DEFAULT '',
+ADD COLUMN     "taxOffice" TEXT NOT NULL DEFAULT '',
+ADD COLUMN     "taxNumber" TEXT NOT NULL DEFAULT '',
+ADD COLUMN     "address" TEXT NOT NULL DEFAULT '',
+ADD COLUMN     "kepAddress" TEXT NOT NULL DEFAULT '',
+ADD COLUMN     "tradeMark" TEXT NOT NULL DEFAULT '',
+ADD COLUMN     "chamber" TEXT NOT NULL DEFAULT '',
+ADD COLUMN     "chamberRulesUrl" TEXT NOT NULL DEFAULT '';

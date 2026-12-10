@@ -47,20 +47,24 @@ export function ProductCard({
         <h3
           className={`font-display text-espresso ${
             compact
-              ? "truncate text-sm leading-tight sm:text-xl sm:leading-snug"
+              ? "line-clamp-2 text-sm leading-tight sm:text-xl sm:leading-snug"
               : "text-xl leading-snug"
           } ${showCategory ? "mt-1.5" : compact ? "mt-2 sm:mt-4" : "mt-4"}`}
         >
           {product.name}
         </h3>
-        <div className={compact ? "mt-1 sm:mt-2" : "mt-2"}>
-          <RatingSummary
-            ratingAverage={product.ratingAverage}
-            reviewCount={product.reviewCount}
-            questionCount={product.questionCount}
-            size={compact ? "xs" : "sm"}
-          />
-        </div>
+        {/* An all-zero line reads as "nobody bought this": show it only
+            once there is a review or a question. */}
+        {product.reviewCount > 0 || product.questionCount > 0 ? (
+          <div className={compact ? "mt-1 sm:mt-2" : "mt-2"}>
+            <RatingSummary
+              ratingAverage={product.ratingAverage}
+              reviewCount={product.reviewCount}
+              questionCount={product.questionCount}
+              size={compact ? "xs" : "sm"}
+            />
+          </div>
+        ) : null}
         <p
           className={`mt-1.5 flex flex-wrap items-baseline gap-x-2 ${
             compact ? "text-sm sm:text-base" : "text-base"
@@ -69,10 +73,16 @@ export function ProductCard({
           {product.stock > 0 ? (
             <span className="text-espresso">{formatPrice(product.price)}</span>
           ) : (
-            <span className="text-espresso/40">Stokta yok</span>
+            <>
+              <span className="text-espresso/60">Stokta yok</span>
+              <span className="text-sm text-coffee underline underline-offset-2">
+                Gelince haber ver
+              </span>
+            </>
           )}
           {compare && product.stock > 0 ? (
             <span className="text-muted line-through">
+              <span className="sr-only">Son 30 günün en düşük fiyatı: </span>
               {formatPrice(compare)}
             </span>
           ) : null}
@@ -82,11 +92,21 @@ export function ProductCard({
   );
 }
 
-export function ProductGrid({ products }: { products: StoreProduct[] }) {
+export function ProductGrid({
+  products,
+  showCategory = true,
+}: {
+  products: StoreProduct[];
+  showCategory?: boolean;
+}) {
   return (
     <div className="grid grid-cols-2 gap-x-4 gap-y-10 sm:gap-x-8 lg:grid-cols-3 lg:gap-y-14">
       {products.map((product) => (
-        <ProductCard key={product.slug} product={product} />
+        <ProductCard
+          key={product.slug}
+          product={product}
+          showCategory={showCategory}
+        />
       ))}
     </div>
   );

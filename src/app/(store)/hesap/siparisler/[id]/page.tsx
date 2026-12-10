@@ -5,6 +5,7 @@ import { OrderReceipt } from "@/components/storefront/order-receipt";
 import { requireCustomer } from "@/lib/account";
 import { prisma } from "@/lib/db";
 import { orderLead, orderReceiptSelect, presentOrder } from "@/lib/order-view";
+import { activeProvider } from "@/lib/payments/providers";
 
 export const metadata: Metadata = { title: "Sipariş" };
 export const instant = false;
@@ -26,27 +27,33 @@ export default async function MemberOrderPage({
     notFound();
   }
 
+  // A pending mock order is only payable as a test while mock is active.
+  const testPayment =
+    order.payment?.provider === "mock" &&
+    (order.status !== "PENDING" || activeProvider() === "mock");
   const lead = orderLead(
     order.status,
     order.payment?.status === "FAILED" && order.status === "PENDING",
+    testPayment,
   );
 
   return (
     <>
-      <OrderReceipt order={presentOrder(order)} lead={lead} />
-      <div className="mx-auto -mt-6 flex max-w-xl flex-wrap gap-4 px-4 pb-12 sm:px-6">
+      <OrderReceipt order={presentOrder(order)} lead={lead}>
         {order.status === "PENDING" ? (
-          <Link
+          // Plain <a>: token pages must open with a full page load so loaded
+          // analytics never sees the token URL.
+          <a
             href={`/siparis/${order.lookupToken}/odeme`}
             className="inline-flex h-12 items-center rounded-full bg-coffee px-6 text-sm text-background"
           >
-            Test ödemesine geç
-          </Link>
+            {testPayment ? "Test ödemesine geç" : "Ödemeye geç"}
+          </a>
         ) : null}
         <Link href="/hesap?bolum=siparisler" className="text-sm text-coffee">
           Siparişlere dön
         </Link>
-      </div>
+      </OrderReceipt>
     </>
   );
 }

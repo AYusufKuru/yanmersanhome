@@ -55,16 +55,16 @@ model User {
   createdAt    DateTime @default(now())
   updatedAt    DateTime @updatedAt
 
-  addresses    Address[]
-  orders       Order[]
-  carts        Cart[]
-  couponUsages CouponUsage[]
-  sessions     Session[]
-  reviews      Review[]
-  questions    ProductQuestion[]
-  answers      ProductAnswer[]
+  addresses      Address[]
+  orders         Order[]
+  carts          Cart[]
+  couponUsages   CouponUsage[]
+  sessions       Session[]
+  reviews        Review[]
+  questions      ProductQuestion[]
+  answers        ProductAnswer[]
   passwordResets PasswordReset[]
-  wishlists    Wishlist[]
+  wishlists      Wishlist[]
 }
 
 model Session {
@@ -93,10 +93,25 @@ model PasswordReset {
 model LoginAttempt {
   id        String   @id @default(cuid())
   email     String
+  /// Client address; the lock is per e-mail and address, so a stranger cannot
+  /// lock someone else out.
+  ip        String   @default("")
   success   Boolean
   createdAt DateTime @default(now())
 
   @@index([email, success, createdAt])
+  @@index([ip, success, createdAt])
+}
+
+/// One row per counted request; old rows are pruned. Keys look like
+/// "kayit:<ip>" or "soru:<userId>".
+model RateLimitHit {
+  id        String   @id @default(cuid())
+  key       String
+  createdAt DateTime @default(now())
+
+  @@index([key, createdAt])
+  @@index([createdAt])
 }
 
 model Address {
@@ -136,24 +151,24 @@ model Category {
 }
 
 model Product {
-  id             String         @id @default(cuid())
-  slug           String         @unique
+  id             String            @id @default(cuid())
+  slug           String            @unique
   name           String
-  summary        String         @default("")
-  description    String         @default("")
-  details        String         @default("")
-  price          Decimal        @db.Decimal(12, 2)
-  compareAtPrice Decimal?       @db.Decimal(12, 2)
-  sku            String         @unique
-  stock          Int            @default(0)
-  defaultWidth   Int            @default(0)
-  defaultHeight  Int            @default(0)
-  areaIncrease   Decimal        @default(0) @db.Decimal(12, 2)
-  areaDecrease   Decimal        @default(0) @db.Decimal(12, 2)
-  status         ProductStatus  @default(DRAFT)
-  featured       Boolean        @default(false)
+  summary        String            @default("")
+  description    String            @default("")
+  details        String            @default("")
+  price          Decimal           @db.Decimal(12, 2)
+  compareAtPrice Decimal?          @db.Decimal(12, 2)
+  sku            String            @unique
+  stock          Int               @default(0)
+  defaultWidth   Int               @default(0)
+  defaultHeight  Int               @default(0)
+  areaIncrease   Decimal           @default(0) @db.Decimal(12, 2)
+  areaDecrease   Decimal           @default(0) @db.Decimal(12, 2)
+  status         ProductStatus     @default(DRAFT)
+  featured       Boolean           @default(false)
   categoryId     String
-  category       Category       @relation(fields: [categoryId], references: [id], onDelete: Restrict)
+  category       Category          @relation(fields: [categoryId], references: [id], onDelete: Restrict)
   seoTitle       String?
   seoDescription String?
   images         ProductImage[]
@@ -164,11 +179,26 @@ model Product {
   questions      ProductQuestion[]
   offers         OfferProduct[]
   wishlistItems  WishlistItem[]
-  createdAt      DateTime       @default(now())
-  updatedAt      DateTime       @updatedAt
+  stockAlerts    StockAlert[]
+  /// Every price the product has had. The storefront's old price is the
+  /// lowest price of the 30 days before the current one, never typed in.
+  priceHistory   ProductPrice[]
+  createdAt      DateTime          @default(now())
+  updatedAt      DateTime          @updatedAt
 
   @@index([categoryId])
   @@index([status, featured])
+}
+
+/// One row per price change; the newest row is the current price.
+model ProductPrice {
+  id        String   @id @default(cuid())
+  productId String
+  product   Product  @relation(fields: [productId], references: [id], onDelete: Cascade)
+  price     Decimal  @db.Decimal(12, 2)
+  createdAt DateTime @default(now())
+
+  @@index([productId, createdAt])
 }
 
 model Review {
@@ -276,36 +306,46 @@ model CartItem {
 }
 
 model Order {
-  id          String       @id @default(cuid())
-  number       String       @unique
-  lookupToken  String       @unique
-  userId       String?
-  user        User?        @relation(fields: [userId], references: [id], onDelete: SetNull)
-  email       String
-  fullName    String
-  phone       String
-  city        String
-  district    String
-  addressLine String
-  postalCode   String?
-  note         String?
-  invoiceType  InvoiceType @default(INDIVIDUAL)
-  companyName  String?
-  taxNumber    String?
-  taxOffice    String?
-  status      OrderStatus  @default(PENDING)
-  subtotal    Decimal      @db.Decimal(12, 2)
-  discount    Decimal      @default(0) @db.Decimal(12, 2)
-  shippingFee Decimal      @db.Decimal(12, 2)
-  total       Decimal      @db.Decimal(12, 2)
-  couponCode  String?
-  items       OrderItem[]
-  payment     Payment?
-  shipment    Shipment?
-  events      OrderEvent[]
-  couponUsage CouponUsage?
-  createdAt   DateTime     @default(now())
-  updatedAt   DateTime     @updatedAt
+  id                 String       @id @default(cuid())
+  number             String       @unique
+  lookupToken        String       @unique
+  userId             String?
+  user               User?        @relation(fields: [userId], references: [id], onDelete: SetNull)
+  email              String
+  fullName           String
+  phone              String
+  city               String
+  district           String
+  addressLine        String
+  postalCode         String?
+  note               String?
+  /// Billing address; all null when it is the same as the delivery address.
+  billingName        String?
+  billingCity        String?
+  billingDistrict    String?
+  billingAddressLine String?
+  billingPostalCode  String?
+  invoiceType        InvoiceType  @default(INDIVIDUAL)
+  companyName        String?
+  taxNumber          String?
+  taxOffice          String?
+  status             OrderStatus  @default(PENDING)
+  subtotal           Decimal      @db.Decimal(12, 2)
+  discount           Decimal      @default(0) @db.Decimal(12, 2)
+  shippingFee        Decimal      @db.Decimal(12, 2)
+  total              Decimal      @db.Decimal(12, 2)
+  couponCode         String?
+  /// Set when the buyer ticks the distance-sales acceptance at checkout.
+  termsAcceptedAt    DateTime?
+  /// Optional card text the buyer wants packed with a gift.
+  giftNote           String?
+  items              OrderItem[]
+  payment            Payment?
+  shipment           Shipment?
+  events             OrderEvent[]
+  couponUsage        CouponUsage?
+  createdAt          DateTime     @default(now())
+  updatedAt          DateTime     @updatedAt
 
   @@index([email])
   @@index([userId])
@@ -444,8 +484,32 @@ model SiteSetting {
   siteName          String   @default("Yanmersanhome")
   phone             String   @default("")
   email             String   @default("")
+  /// Legal identity shown on İletişim, sözleşmeler and KVKK. Empty = not provided yet.
+  legalName         String   @default("")
+  mersisNo          String   @default("")
+  taxOffice         String   @default("")
+  taxNumber         String   @default("")
+  address           String   @default("")
+  kepAddress        String   @default("")
+  tradeMark         String   @default("")
+  chamber           String   @default("")
+  chamberRulesUrl   String   @default("")
   shippingFee       Decimal  @default(0) @db.Decimal(12, 2)
   freeShippingLimit Decimal? @db.Decimal(12, 2)
   minOrderAmount    Decimal? @db.Decimal(12, 2)
   updatedAt         DateTime @updatedAt
+}
+
+/// "Gelince haber ver": one e-mail per product, deleted once the mail is sent.
+model StockAlert {
+  id           String    @id @default(cuid())
+  productId    String
+  product      Product   @relation(fields: [productId], references: [id], onDelete: Cascade)
+  email        String
+  /// Double opt-in: a mail with this token must be opened before alerts go out.
+  confirmToken String?   @unique
+  confirmedAt  DateTime?
+  createdAt    DateTime  @default(now())
+
+  @@unique([productId, email])
 }

@@ -5,26 +5,60 @@ import {
   type RailProduct,
 } from "@/components/storefront/collection-rail";
 import { HeroSlider } from "@/components/storefront/hero-slider";
+import { JsonLd } from "@/components/storefront/json-ld";
+import { getSellerProfile } from "@/lib/legal-identity";
+import { absoluteUrl } from "@/lib/site";
 import { categoryLabel, heroSlides, homeCategoryRows } from "@/lib/catalog";
 import { formatPrice } from "@/lib/format";
+import { pageMetadata, siteDescription } from "@/lib/seo";
 import { savedProductIds } from "@/lib/wishlist";
 
-export const metadata: Metadata = {
-  alternates: { canonical: "/" },
-  openGraph: { url: "/" },
-};
+export const metadata: Metadata = pageMetadata({
+  title: { absolute: "Yanmersanhome · Mermer, ahşap ve kişisel ürünler" },
+  description: siteDescription,
+  path: "/",
+});
 
 export const instant = false;
 
 export default async function Home() {
-  const [rows, slides, saved] = await Promise.all([
+  const [rows, slides, saved, profile] = await Promise.all([
     homeCategoryRows(),
     heroSlides(),
     savedProductIds(),
+    getSellerProfile(),
   ]);
 
   return (
     <>
+      {/* The single page heading; rails are h2. */}
+      <JsonLd
+        data={[
+          {
+            "@context": "https://schema.org",
+            "@type": "Organization",
+            name: profile.brand,
+            url: absoluteUrl("/"),
+            email: profile.email,
+            ...(profile.phone ? { telephone: profile.phone } : {}),
+          },
+          {
+            "@context": "https://schema.org",
+            "@type": "WebSite",
+            name: profile.brand,
+            url: absoluteUrl("/"),
+            inLanguage: "tr-TR",
+            potentialAction: {
+              "@type": "SearchAction",
+              target: `${absoluteUrl("/ara")}?q={search_term_string}`,
+              "query-input": "required name=search_term_string",
+            },
+          },
+        ]}
+      />
+      <h1 className="sr-only">
+        Yanmersanhome: mermer, ahşap ve kişisel ürünler
+      </h1>
       {slides.length > 0 ? <HeroSlider slides={slides} /> : null}
       <Assurance />
       <div className="mx-auto flex w-full max-w-[90rem] flex-1 flex-col px-2 sm:px-3">
@@ -37,26 +71,24 @@ export default async function Home() {
                   slug={row.slug}
                   name={row.name}
                   headline={`${categoryLabel(row.name)} koleksiyonunu keşfet`}
-                  products={row.products.map(
-                    (product): RailProduct => ({
-                      slug: product.slug,
-                      name: product.name,
-                      price: product.price,
-                      priceLabel: formatPrice(product.price),
-                      compareLabel:
-                        product.compareAtPrice !== null &&
-                        product.compareAtPrice > product.price
-                          ? formatPrice(product.compareAtPrice)
-                          : null,
-                      stock: product.stock,
-                      imageAlt: product.imageAlt,
-                      images: product.images,
-                      ratingAverage: product.ratingAverage,
-                      reviewCount: product.reviewCount,
-                      questionCount: product.questionCount,
-                      saved: saved.has(product.id),
-                    }),
-                  )}
+                  products={row.products.map((product): RailProduct => ({
+                    slug: product.slug,
+                    name: product.name,
+                    price: product.price,
+                    priceLabel: formatPrice(product.price),
+                    compareLabel:
+                      product.compareAtPrice !== null &&
+                      product.compareAtPrice > product.price
+                        ? formatPrice(product.compareAtPrice)
+                        : null,
+                    stock: product.stock,
+                    imageAlt: product.imageAlt,
+                    images: product.images,
+                    ratingAverage: product.ratingAverage,
+                    reviewCount: product.reviewCount,
+                    questionCount: product.questionCount,
+                    saved: saved.has(product.id),
+                  }))}
                 />
               ))}
             </div>

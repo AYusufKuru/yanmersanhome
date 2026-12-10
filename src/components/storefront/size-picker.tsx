@@ -1,8 +1,8 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { AddToCart } from "@/components/storefront/add-to-cart";
-import { formatLira } from "@/lib/format";
+import { formatPrice } from "@/lib/format";
 import { sizedLira, type AreaRates } from "@/lib/size-price";
 
 function customSizeLabel(width: string, height: string) {
@@ -19,7 +19,6 @@ export function SizePicker({
   formId,
   slug,
   stock,
-  saved,
   price,
   compare,
   offerLabel,
@@ -27,11 +26,11 @@ export function SizePicker({
   defaultHeight,
   areaIncrease,
   areaDecrease,
+  shippingNote = null,
 }: {
   formId: string;
   slug: string;
   stock: number;
-  saved: boolean;
   price: number;
   compare: number | null;
   offerLabel: string | null;
@@ -39,7 +38,9 @@ export function SizePicker({
   defaultHeight: number;
   areaIncrease: number;
   areaDecrease: number;
+  shippingNote?: string | null;
 }) {
+  const [mode, setMode] = useState<"standard" | "custom">("standard");
   const [width, setWidth] = useState("");
   const [height, setHeight] = useState("");
   const [quantity, setQuantity] = useState(1);
@@ -60,25 +61,88 @@ export function SizePicker({
     entered.width <= 400 &&
     entered.height >= 1 &&
     entered.height <= 400;
-  const customWidth = inRange && entered ? entered.width : defaultWidth;
-  const customHeight = inRange && entered ? entered.height : defaultHeight;
+  const useCustom = mode === "custom" && inRange && entered !== null;
+  const customWidth = useCustom && entered ? entered.width : defaultWidth;
+  const customHeight = useCustom && entered ? entered.height : defaultHeight;
   const shown = customReady
     ? sizedLira(price, customWidth, customHeight, rates)
     : price;
-  const shownCompare =
-    compare === null
-      ? null
-      : customReady
-        ? sizedLira(compare, customWidth, customHeight, rates)
-        : compare;
+  // The old price is a recorded 30-day lowest price of the standard size.
+  // A custom size never had a price before, so it shows no discount.
   const strike =
-    shownCompare !== null && shownCompare > shown ? shownCompare : null;
-  const discount =
-    strike !== null ? Math.round((1 - shown / strike) * 100) : 0;
-  const customActive = width !== "" || height !== "";
-  const customSize = customSizeLabel(width, height);
+    mode === "standard" && compare !== null && compare > shown ? compare : null;
+  const discount = strike !== null ? Math.round((1 - shown / strike) * 100) : 0;
+  // Standard sends nothing (server uses the default size). Custom always sends
+  // "En x Boy", so empty or partial fields are refused instead of silently
+  // becoming the standard size.
+  const customSize =
+    mode === "custom" ? customSizeLabel(width, height) || "x" : "";
   const outOfStock = stock < 1;
   const max = Math.max(stock, 1);
+  const customInvalid = mode === "custom" && !useCustom;
+  const [barShown, setBarShown] = useState(false);
+
+  // Phones: keep price and "Sepete ekle" on screen once the main buttons are
+  // out of view. Desktop already shows them beside the photo.
+  useEffect(() => {
+    const form = document.getElementById(formId);
+    if (!form || outOfStock) {
+      return;
+    }
+    const phone = window.matchMedia("(max-width: 1023px)");
+    // Only once the buttons have scrolled away upwards, not while they are
+    // still below the first screen. A scroll check (not an observer), so a
+    // jump from below straight to above is caught too.
+    let frame = 0;
+    const sync = () => {
+      cancelAnimationFrame(frame);
+      frame = requestAnimationFrame(() => {
+        const passed = form.getBoundingClientRect().bottom < 0;
+        setBarShown(phone.matches && passed);
+      });
+    };
+    sync();
+    window.addEventListener("scroll", sync, { passive: true });
+    phone.addEventListener("change", sync);
+    return () => {
+      cancelAnimationFrame(frame);
+      window.removeEventListener("scroll", sync);
+      phone.removeEventListener("change", sync);
+    };
+  }, [formId, outOfStock]);
+
+  useEffect(() => {
+    if (!barShown) {
+      return;
+    }
+    // Room under the footer so the bar never hides the last lines.
+    document.body.style.paddingBottom = "5rem";
+    return () => {
+      document.body.style.paddingBottom = "";
+    };
+  }, [barShown]);
+
+  function buyFromBar() {
+    const form = document.getElementById(formId);
+    if (!(form instanceof HTMLFormElement)) {
+      return;
+    }
+    if (customInvalid) {
+      // Send the customer to the size fields instead of a hidden error.
+      form.scrollIntoView({ behavior: "smooth", block: "center" });
+      document
+        .querySelector<HTMLInputElement>(`[data-size-field="${formId}"]`)
+        ?.focus({ preventScroll: true });
+      return;
+    }
+    const cartButton = form.querySelector<HTMLButtonElement>(
+      'button[name="intent"][value="cart"]',
+    );
+    form.requestSubmit(cartButton ?? undefined);
+  }
+
+  const pill =
+    "inline-flex h-9 cursor-pointer items-center rounded-full border border-[#eadfd3] bg-white px-3.5 text-xs text-[#3f2e27] transition-colors has-[:checked]:border-[#5c4336] has-[:checked]:bg-[#5c4336] has-[:checked]:text-white has-[:focus-visible]:ring-2 has-[:focus-visible]:ring-[#5c4336]/40 has-[:focus-visible]:ring-offset-1 lg:text-sm";
 
   function setDimension(side: "width" | "height", raw: string) {
     const next = raw.replace(/\D/g, "").slice(0, 3);
@@ -102,7 +166,9 @@ export function SizePicker({
           >
             −
           </button>
-          <span className="min-w-4 text-center text-sm text-espresso">{quantity}</span>
+          <span className="min-w-4 text-center text-sm text-espresso">
+            {quantity}
+          </span>
           <button
             type="button"
             aria-label="Adedi artır"
@@ -116,7 +182,7 @@ export function SizePicker({
         <p className="flex min-w-0 flex-wrap items-end gap-2.5">
           {stock > 0 ? (
             <span className="text-2xl leading-none font-bold tracking-tight text-[#3f2e27] lg:text-[2rem]">
-              {formatLira(shown)}
+              {formatPrice(shown)}
             </span>
           ) : (
             <span className="text-2xl leading-none font-bold text-[#3f2e27]/40 lg:text-[2rem]">
@@ -124,9 +190,13 @@ export function SizePicker({
             </span>
           )}
           {strike && stock > 0 ? (
-            <span className="pb-0.5 text-sm text-[#b3a69c] line-through lg:text-base">
-              {formatLira(strike)}
+            <span className="pb-0.5 text-sm text-[#6f6259] line-through lg:text-base">
+              <span className="sr-only">Son 30 günün en düşük fiyatı: </span>
+              {formatPrice(strike)}
             </span>
+          ) : null}
+          {stock > 0 ? (
+            <span className="pb-0.5 text-xs text-[#6f6259]">KDV dahil</span>
           ) : null}
           {discount > 0 && stock > 0 ? (
             <span className="mb-0.5 rounded-full bg-[#3a2a22] px-2 py-1 text-xs font-semibold tracking-wide text-white lg:py-1 lg:text-[11px]">
@@ -135,77 +205,171 @@ export function SizePicker({
           ) : null}
         </p>
       </div>
+      {shippingNote ? (
+        <p className="mt-2.5 flex items-center gap-1.5 text-xs text-[#5c4336] lg:text-sm">
+          <svg
+            viewBox="0 0 24 24"
+            className="h-4 w-4 shrink-0 text-[#8c6239]"
+            aria-hidden
+          >
+            <path
+              d="M3 7.5h11V16H3zM14 10.5h4.2L20.5 14V16H14"
+              fill="none"
+              stroke="currentColor"
+              strokeWidth="1.8"
+              strokeLinejoin="round"
+            />
+            <circle cx="7" cy="17.6" r="1.35" fill="currentColor" />
+            <circle cx="16.5" cy="17.6" r="1.35" fill="currentColor" />
+          </svg>
+          {shippingNote}
+        </p>
+      ) : null}
+      {stock > 0 ? (
+        <p className="mt-2 text-xs text-[#6f6259] lg:text-sm">
+          Kargoya verildikten sonra genellikle 3–10 iş gününde teslim edilir.
+        </p>
+      ) : null}
       {offerLabel ? (
         <p className="mt-3 inline-flex rounded-full bg-cream px-3 py-1.5 text-sm text-espresso">
           {offerLabel}
         </p>
       ) : null}
       {customReady ? (
-        <div className="mt-2.5 rounded-xl border border-[#eadfd3] bg-white px-2.5 py-2 lg:mt-4 lg:rounded-2xl lg:px-4 lg:py-3">
-          <p className="text-xs font-semibold text-[#3f2e27] lg:text-sm">
-            Özel Ölçü Seçeneği
+        <fieldset className="mt-2.5 rounded-xl border border-[#eadfd3] bg-white px-2.5 py-2 lg:mt-4 lg:rounded-2xl lg:px-4 lg:py-3">
+          <legend className="sr-only">Ölçü seçimi</legend>
+          <p
+            className="text-xs font-semibold text-[#3f2e27] lg:text-sm"
+            aria-hidden
+          >
+            Ölçü
           </p>
-          <p className="mt-0.5 text-[10px] text-[#8a7b70] lg:text-xs">
-            Ürün ölçüsü {defaultWidth} x {defaultHeight} cm. İstediğiniz ölçüde
-            üretim yapılır.
-          </p>
-          <div className="mt-3">
-            <p className="text-[10px] font-medium text-[#8a7b70] lg:text-xs">
-              Kendi ölçünüz
-            </p>
-            <div className="mt-1.5 flex items-center gap-1.5">
-              <label className="min-w-0">
-                <span className="sr-only">En, santimetre</span>
+          <div className="mt-2 flex flex-wrap items-center gap-2">
+            <label className={pill}>
+              <input
+                type="radio"
+                name={`${formId}-size-mode`}
+                value="standard"
+                checked={mode === "standard"}
+                onChange={() => setMode("standard")}
+                className="sr-only"
+              />
+              {defaultWidth} × {defaultHeight} cm
+            </label>
+            {mode === "custom" ? (
+              // The chosen "Kendi ölçünüz" pill becomes the size entry itself.
+              <div className="inline-flex h-9 items-center gap-1 rounded-full bg-[#5c4336] pr-3 pl-1.5 text-xs text-white lg:text-sm">
                 <input
-                  inputMode="numeric"
-                  autoComplete="off"
-                  placeholder="En"
-                  value={width}
-                  onChange={(event) => setDimension("width", event.target.value)}
-                  className={`h-8 w-16 rounded-full px-3 text-center text-xs outline-none ${
-                    customActive
-                      ? "bg-[#5c4336] text-white placeholder:text-white/70"
-                      : "border border-[#eadfd3] bg-white text-[#3f2e27] placeholder:text-[#b3a69c]"
-                  }`}
+                  type="radio"
+                  name={`${formId}-size-mode`}
+                  value="custom"
+                  checked
+                  readOnly
+                  className="sr-only"
+                  aria-label="Kendi ölçünüz"
                 />
-              </label>
-              <span className="text-xs text-[#8a7b70]" aria-hidden>
-                x
-              </span>
-              <label className="min-w-0">
-                <span className="sr-only">Boy, santimetre</span>
+                <label className="min-w-0">
+                  <span className="sr-only">En, santimetre</span>
+                  <input
+                    inputMode="numeric"
+                    autoComplete="off"
+                    placeholder="En"
+                    data-size-field={formId}
+                    autoFocus
+                    value={width}
+                    onChange={(event) =>
+                      setDimension("width", event.target.value)
+                    }
+                    className="h-6.5 w-12 rounded-full bg-white/15 text-center text-xs text-white outline-none placeholder:text-white/60 focus:bg-white/25"
+                  />
+                </label>
+                <span aria-hidden>×</span>
+                <label className="min-w-0">
+                  <span className="sr-only">Boy, santimetre</span>
+                  <input
+                    inputMode="numeric"
+                    autoComplete="off"
+                    placeholder="Boy"
+                    value={height}
+                    onChange={(event) =>
+                      setDimension("height", event.target.value)
+                    }
+                    className="h-6.5 w-12 rounded-full bg-white/15 text-center text-xs text-white outline-none placeholder:text-white/60 focus:bg-white/25"
+                  />
+                </label>
+                <span className="text-[11px] text-white/80">cm</span>
+              </div>
+            ) : (
+              <label className={pill}>
                 <input
-                  inputMode="numeric"
-                  autoComplete="off"
-                  placeholder="Boy"
-                  value={height}
-                  onChange={(event) => setDimension("height", event.target.value)}
-                  className={`h-8 w-16 rounded-full px-3 text-center text-xs outline-none ${
-                    customActive
-                      ? "bg-[#5c4336] text-white placeholder:text-white/70"
-                      : "border border-[#eadfd3] bg-white text-[#3f2e27] placeholder:text-[#b3a69c]"
-                  }`}
+                  type="radio"
+                  name={`${formId}-size-mode`}
+                  value="custom"
+                  checked={false}
+                  onChange={() => setMode("custom")}
+                  className="sr-only"
                 />
+                Kendi ölçünüz
               </label>
-              <span className="text-[10px] text-[#8a7b70] lg:text-xs">cm</span>
-            </div>
-            {entered && !inRange ? (
-              <p className="mt-1.5 text-[10px] text-[#8a4b3a] lg:text-xs">
-                Ölçü 1 ile 400 cm arasında olmalı.
-              </p>
-            ) : null}
+            )}
           </div>
-          <input type="hidden" name="customSize" value={customSize} form={formId} />
-        </div>
+          {mode === "custom" ? (
+            <p
+              role="note"
+              className="mt-2 rounded-lg bg-[#fdf1e4] px-2.5 py-2 text-[11px] leading-snug text-[#7a3f1d] lg:text-xs"
+            >
+              Kendi ölçünüzle size özel kesilir: bu üründe 14 günlük cayma hakkı
+              yoktur. Ayıplı ürün haklarınız saklıdır.
+            </p>
+          ) : null}
+          {mode === "custom" && entered && !inRange ? (
+            <p className="mt-1.5 text-[10px] text-[#8a4b3a] lg:text-xs">
+              Ölçü 1 ile 400 cm arasında olmalı.
+            </p>
+          ) : null}
+          <input
+            type="hidden"
+            name="customSize"
+            value={customSize}
+            form={formId}
+          />
+        </fieldset>
       ) : null}
       <AddToCart
         slug={slug}
         stock={stock}
         price={shown}
-        saved={saved}
         formId={formId}
         quantity={quantity}
       />
+      {barShown ? (
+        <div
+          data-sticky-buy
+          className="fixed inset-x-0 bottom-0 z-30 border-t border-[#eadfd3] bg-[#fbf6ef]/95 px-4 pt-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] shadow-[0_-10px_30px_-18px_rgb(28_16_10/0.45)] backdrop-blur lg:hidden"
+        >
+          <div className="mx-auto flex max-w-6xl items-center gap-3">
+            <div className="min-w-0 flex-1">
+              <p className="text-lg leading-none font-bold tracking-tight text-[#3f2e27]">
+                {formatPrice(shown * quantity)}
+              </p>
+              <p className="mt-1 truncate text-[11px] text-[#6f6259]">
+                KDV dahil
+                {quantity > 1 ? ` · ${quantity} adet` : ""}
+                {mode === "custom" && useCustom
+                  ? ` · ${width} × ${height} cm`
+                  : ""}
+              </p>
+            </div>
+            <button
+              type="button"
+              onClick={buyFromBar}
+              className="inline-flex h-11 shrink-0 items-center justify-center rounded-full bg-[#5c4336] px-6 text-xs font-semibold tracking-[0.14em] text-white"
+            >
+              {customInvalid ? "ÖLÇÜ GİRİN" : "SEPETE EKLE"}
+            </button>
+          </div>
+        </div>
+      ) : null}
     </>
   );
 }

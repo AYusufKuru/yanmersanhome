@@ -7,10 +7,10 @@ import { ConfirmDialog } from "@/components/admin/confirm-dialog";
 import { shrinkFormFiles } from "@/components/admin/shrink-image";
 
 const inputClass =
-  "mt-2 h-11 w-full rounded-2xl border border-line bg-background px-4 text-base text-espresso outline-none";
+  "mt-2 h-10 w-full rounded-lg border border-line bg-card px-3 text-base sm:text-sm text-espresso outline-none focus:border-coffee focus:ring-2 focus:ring-coffee/15";
 
 const areaClass =
-  "mt-2 min-h-24 w-full rounded-2xl border border-line bg-background px-4 py-3 text-base text-espresso outline-none";
+  "mt-2 min-h-24 w-full rounded-lg border border-line bg-card px-3 py-2 text-base sm:text-sm text-espresso outline-none focus:border-coffee focus:ring-2 focus:ring-coffee/15";
 
 export type CategoryFormValues = {
   name: string;
@@ -136,7 +136,7 @@ export function CategoryForm({
     <form
       ref={formRef}
       action={formAction}
-      className="mt-6 flex flex-col gap-6 rounded-3xl border border-line bg-card p-5 shadow-[0_16px_40px_-30px_rgba(74,52,38,0.85)] sm:p-7"
+      className="flex flex-col gap-6 rounded-xl border border-line bg-card p-5 sm:p-7"
       onSubmit={(event) => {
         event.preventDefault();
         setConfirm("save");
@@ -285,7 +285,7 @@ export function CategoryForm({
             type="button"
             disabled={busy}
             onClick={() => setConfirm("delete")}
-            className="inline-flex h-12 items-center justify-center rounded-full bg-danger px-6 text-sm text-background disabled:opacity-60"
+            className="inline-flex h-10 items-center justify-center rounded-lg bg-danger font-medium px-5 text-sm text-background disabled:opacity-60"
           >
             {deletePending ? "Siliniyor" : "Kategoriyi sil"}
           </button>
@@ -293,7 +293,7 @@ export function CategoryForm({
         <button
           type="submit"
           disabled={busy}
-          className="inline-flex h-12 items-center justify-center rounded-full bg-coffee px-6 text-sm text-background disabled:opacity-60"
+          className="inline-flex h-10 items-center justify-center rounded-lg bg-espresso font-medium hover:bg-coffee px-5 text-sm text-background disabled:opacity-60"
         >
           {pending || preparing ? "Kaydediliyor" : submitLabel}
         </button>

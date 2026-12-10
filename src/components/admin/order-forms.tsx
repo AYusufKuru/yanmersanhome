@@ -9,7 +9,7 @@ import {
 import { orderStatusLabel } from "@/lib/order-status";
 
 const inputClass =
-  "mt-2 h-12 w-full rounded-2xl border border-line bg-card px-4 text-base text-espresso outline-none";
+  "mt-2 h-10 w-full rounded-lg border border-line bg-card px-3 text-base sm:text-sm text-espresso outline-none focus:border-coffee focus:ring-2 focus:ring-coffee/15";
 
 export function OrderStatusForm({
   id,
@@ -44,13 +44,13 @@ export function OrderStatusForm({
         Not
         <textarea
           name="note"
-          className="mt-2 min-h-24 w-full rounded-2xl border border-line bg-card px-4 py-3 text-base text-espresso outline-none"
+          className="mt-2 min-h-24 w-full rounded-lg border border-line bg-card px-3 py-2 text-base sm:text-sm text-espresso outline-none focus:border-coffee focus:ring-2 focus:ring-coffee/15"
         />
       </label>
       <button
         type="submit"
         disabled={pending}
-        className="inline-flex h-12 items-center justify-center rounded-full bg-coffee px-5 text-sm text-background disabled:opacity-60"
+        className="inline-flex h-10 items-center justify-center rounded-lg bg-espresso font-medium hover:bg-coffee px-5 text-sm text-background disabled:opacity-60"
       >
         {pending ? "Kaydediliyor" : "Durumu kaydet"}
       </button>
@@ -98,7 +98,7 @@ export function ShipmentForm({
       <button
         type="submit"
         disabled={pending}
-        className="inline-flex h-12 items-center justify-center rounded-full bg-coffee px-5 text-sm text-background disabled:opacity-60"
+        className="inline-flex h-10 items-center justify-center rounded-lg bg-espresso font-medium hover:bg-coffee px-5 text-sm text-background disabled:opacity-60"
       >
         {pending ? "Kaydediliyor" : "Kargoyu kaydet"}
       </button>

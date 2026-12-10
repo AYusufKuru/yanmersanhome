@@ -1,5 +1,5 @@
 import type { Metadata } from "next";
-import Link from "next/link";
+import { PageHeader } from "@/components/admin/admin-ui";
 import { createProduct } from "@/app/admin/(panel)/urunler/actions";
 import { ProductForm } from "@/components/admin/product-form";
 import { requireAdmin } from "@/lib/auth";
@@ -16,15 +16,11 @@ export default async function NewProductPage() {
   });
 
   return (
-    <section className="mx-auto w-full max-w-5xl px-4 py-8 sm:px-6">
-      <Link
-        href="/admin/urunler"
-        className="inline-flex h-9 items-center gap-2 rounded-full border border-line bg-card px-3 text-sm text-espresso"
-      >
-        <span aria-hidden="true">←</span>
-        Ürünlere dön
-      </Link>
-      <h1 className="font-display mt-5 text-4xl text-espresso">Yeni ürün</h1>
+    <section className="mx-auto w-full max-w-6xl px-4 py-6 sm:py-8 sm:px-6">
+      <PageHeader
+        back={{ href: "/admin/urunler", label: "Ürünler" }}
+        title={"Yeni ürün"}
+      />
       <ProductForm
         action={createProduct}
         categories={categories}
@@ -41,7 +37,6 @@ export default async function NewProductPage() {
           areaIncrease: "0,00",
           areaDecrease: "0,00",
           price: "",
-          compareAtPrice: "",
           sku: "",
           stock: 0,
           status: "ACTIVE",

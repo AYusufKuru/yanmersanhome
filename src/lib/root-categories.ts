@@ -4,7 +4,7 @@ export const rootCategories = [
   {
     slug: "mermer",
     name: "Mermer ürünler",
-    description: "Doğal damarlı yüzeyler, sehpa ve tezgahlar.",
+    description: "Doğal damarlı mermerden sehpa, tabak ve küçük parçalar.",
     sortOrder: 1,
   },
   {

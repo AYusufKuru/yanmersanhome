@@ -7,19 +7,98 @@ import { getAdmin } from "@/lib/auth";
 import { prisma } from "@/lib/db";
 import {
   answerSchema,
-  feedbackIssue,
   questionSchema,
   questionUpdateSchema,
   reviewSchema,
 } from "@/lib/feedback-schema";
+import { hasBought } from "@/lib/purchase";
+import { rateLimitMessage, visitorOverLimit } from "@/lib/rate-limit";
+import {
+  cancelStockAlert,
+  confirmStockAlert,
+  requestStockAlert,
+} from "@/lib/stock-alert";
+import { stockAlertSchema } from "@/lib/stock-alert-schema";
+import { type FieldErrors, fieldIssues } from "@/lib/field-errors";
 
-export type FeedbackState = { error?: string; saved?: boolean };
+// Hidden inputs of the feedback forms: their issues are shown as one message.
+const feedbackHidden = ["slug", "rating", "questionId", "parentId"];
+
+export type FeedbackState = {
+  error?: string;
+  saved?: boolean;
+  fieldErrors?: FieldErrors;
+};
+
+export type StockAlertState = {
+  error?: string;
+  fieldErrors?: FieldErrors;
+  saved?: boolean;
+  email?: string;
+};
+
+export async function requestRestockAlert(
+  _state: StockAlertState,
+  formData: FormData,
+): Promise<StockAlertState> {
+  const email = String(formData.get("email") ?? "");
+  const parsed = stockAlertSchema.safeParse({
+    slug: formData.get("slug"),
+    email,
+  });
+  if (!parsed.success) {
+    return { ...fieldIssues(parsed.error, formData, ["slug"]), email };
+  }
+  try {
+    if (await visitorOverLimit("stok", 5, 60 * 60 * 1000)) {
+      return { error: rateLimitMessage, email };
+    }
+    const result = await requestStockAlert(parsed.data.slug, parsed.data.email);
+    if ("error" in result) {
+      return { error: result.error, email };
+    }
+  } catch (error) {
+    unstable_rethrow(error);
+    console.error("Stok bildirimi kaydedilemedi.");
+    return { error: "Şu an kaydedilemedi. Yeniden deneyin.", email };
+  }
+  return { saved: true };
+}
+
+export type StockAlertConfirmState = {
+  done?: "confirmed" | "cancelled" | "missing";
+};
+
+/**
+ * Confirm or cancel from the mailed link. It is a button, not the link itself,
+ * so mail scanners that open links cannot confirm for the visitor.
+ */
+export async function answerStockAlert(
+  _state: StockAlertConfirmState,
+  formData: FormData,
+): Promise<StockAlertConfirmState> {
+  const token = String(formData.get("token") ?? "");
+  if (formData.get("choice") === "cancel") {
+    await cancelStockAlert(token);
+    return { done: "cancelled" };
+  }
+  return { done: (await confirmStockAlert(token)) ? "confirmed" : "missing" };
+}
 
 async function activeProduct(slug: string) {
   return prisma.product.findFirst({
     where: { slug, status: "ACTIVE" },
     select: { id: true, slug: true, category: { select: { slug: true } } },
   });
+}
+
+/** Per member and per visitor address, per hour. */
+async function overLimitFor(name: string, userId: string, limit: number) {
+  const hour = 60 * 60 * 1000;
+  return (
+    (await visitorOverLimit(name, limit * 2, hour)) ||
+    (await visitorOverLimit(`${name}-uye-${userId}`, limit, hour))
+  );
 }
 
 function refreshProduct(slug: string, categorySlug: string) {
@@ -44,13 +123,21 @@ export async function saveReview(
     body: formData.get("body"),
   });
   if (!parsed.success) {
-    return { error: feedbackIssue(parsed.error) };
+    return fieldIssues(parsed.error, formData, feedbackHidden);
   }
 
   try {
     const product = await activeProduct(parsed.data.slug);
     if (!product) {
       return { error: "Ürün bulunamadı." };
+    }
+    if (!(await hasBought(customer.id, product.id))) {
+      return {
+        error: "Yalnızca bu ürünü satın alan üyeler değerlendirme yazabilir.",
+      };
+    }
+    if (await overLimitFor("yorum", customer.id, 10)) {
+      return { error: rateLimitMessage };
     }
 
     await prisma.review.upsert({
@@ -92,7 +179,7 @@ export async function askQuestion(
     body: formData.get("body"),
   });
   if (!parsed.success) {
-    return { error: feedbackIssue(parsed.error) };
+    return fieldIssues(parsed.error, formData, feedbackHidden);
   }
 
   try {
@@ -101,6 +188,9 @@ export async function askQuestion(
       return { error: "Ürün bulunamadı." };
     }
 
+    if (await overLimitFor("soru", customer.id, 10)) {
+      return { error: rateLimitMessage };
+    }
     const recent = await prisma.productQuestion.count({
       where: { productId: product.id, userId: customer.id },
     });
@@ -140,7 +230,7 @@ export async function updateQuestion(
     body: formData.get("body"),
   });
   if (!parsed.success) {
-    return { error: feedbackIssue(parsed.error) };
+    return fieldIssues(parsed.error, formData, feedbackHidden);
   }
 
   try {
@@ -179,12 +269,14 @@ export async function deleteQuestion(
     return { error: "Soruyu silmek için üye girişi gerekli." };
   }
 
-  const parsed = questionUpdateSchema.pick({ slug: true, questionId: true }).safeParse({
-    slug: formData.get("slug"),
-    questionId: formData.get("questionId"),
-  });
+  const parsed = questionUpdateSchema
+    .pick({ slug: true, questionId: true })
+    .safeParse({
+      slug: formData.get("slug"),
+      questionId: formData.get("questionId"),
+    });
   if (!parsed.success) {
-    return { error: feedbackIssue(parsed.error) };
+    return fieldIssues(parsed.error, formData, feedbackHidden);
   }
 
   try {
@@ -221,11 +313,12 @@ export async function answerQuestion(
   const parsed = answerSchema.safeParse({
     slug: formData.get("slug"),
     questionId: formData.get("questionId"),
-    parentId: typeof parentRaw === "string" && parentRaw ? parentRaw : undefined,
+    parentId:
+      typeof parentRaw === "string" && parentRaw ? parentRaw : undefined,
     body: formData.get("body"),
   });
   if (!parsed.success) {
-    return { error: feedbackIssue(parsed.error) };
+    return fieldIssues(parsed.error, formData, feedbackHidden);
   }
 
   try {
@@ -258,7 +351,8 @@ export async function answerQuestion(
       const customer = await getCustomer();
       if (!customer || question.userId !== customer.id) {
         return {
-          error: "Yalnızca kendi sorunuzdaki yönetici cevabına yanıt yazabilirsiniz.",
+          error:
+            "Yalnızca kendi sorunuzdaki yönetici cevabına yanıt yazabilirsiniz.",
         };
       }
       const parent = await prisma.productAnswer.findFirst({
