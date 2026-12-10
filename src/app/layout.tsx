@@ -1,6 +1,7 @@
 import type { Metadata, Viewport } from "next";
 import { DM_Sans, Fraunces } from "next/font/google";
 import { HideScrollbar } from "@/components/hide-scrollbar";
+import { VercelAnalytics } from "@/components/vercel-analytics";
 import { siteUrl } from "@/lib/site";
 import "./globals.css";
 
@@ -49,6 +50,7 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
       <body className="flex min-h-full flex-col font-sans">
         <HideScrollbar />
         {children}
+        <VercelAnalytics />
       </body>
     </html>
   );
