@@ -36,3 +36,43 @@ export function takesStock(from: OrderStatus, to: OrderStatus) {
 export function restoresStock(from: OrderStatus, to: OrderStatus) {
   return holdsStock.includes(from) && (to === "CANCELLED" || to === "REFUNDED");
 }
+
+/** How long a started card session may still come back with a result. */
+export const openPaymentWindowMs = 60 * 60 * 1000;
+
+export type DeletableOrder = {
+  status: OrderStatus;
+  payment: {
+    status: "PENDING" | "SUCCEEDED" | "FAILED";
+    providerRef: string | null;
+    updatedAt: Date;
+  } | null;
+  /** Statuses from the order's history. */
+  history: OrderStatus[];
+};
+
+/**
+ * Only orders that never became a sale may be deleted: no money taken, never
+ * paid, prepared or shipped (even by hand), and no card session that could
+ * still report a charge. Sales stay as records; they are cancelled or
+ * refunded instead.
+ */
+export function deleteBlocker(order: DeletableOrder, now = new Date()) {
+  if (order.payment?.status === "SUCCEEDED") {
+    return "Ödemesi alınmış sipariş silinemez; iptal veya iade edin.";
+  }
+  if (order.status !== "PENDING" && order.status !== "CANCELLED") {
+    return "Yalnızca ödenmemiş veya iptal edilmiş sipariş silinebilir.";
+  }
+  if (order.history.some((status) => holdsStock.includes(status))) {
+    return "Bu sipariş daha önce ödenmiş ya da hazırlanmış; kayıt olarak kalmalı.";
+  }
+  if (
+    order.payment?.status === "PENDING" &&
+    order.payment.providerRef &&
+    now.getTime() - order.payment.updatedAt.getTime() < openPaymentWindowMs
+  ) {
+    return "Müşterinin ödeme işlemi henüz sürüyor olabilir. Bir saat sonra yeniden deneyin.";
+  }
+  return null;
+}

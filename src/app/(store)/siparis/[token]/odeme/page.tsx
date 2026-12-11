@@ -3,10 +3,18 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { IyzicoPayForm } from "@/components/storefront/iyzico-pay-form";
 import { MockPaymentForm } from "@/components/storefront/mock-payment-form";
+import {
+  OrderConfirmation,
+  PaymentFailed,
+} from "@/components/storefront/order-confirmation";
 import { prisma } from "@/lib/db";
 import { formatPrice } from "@/lib/format";
 import { getSellerProfile } from "@/lib/legal-identity";
-import { activeProvider, liveChargeClosed } from "@/lib/payments/providers";
+import {
+  activeProvider,
+  liveChargeClosed,
+  localPreview,
+} from "@/lib/payments/providers";
 
 export const metadata: Metadata = { title: "Ödeme" };
 export const instant = false;
@@ -23,6 +31,22 @@ export default async function PaymentPage({ params }: PaymentPageProps) {
       number: true,
       status: true,
       total: true,
+      userId: true,
+      email: true,
+      fullName: true,
+      city: true,
+      district: true,
+      addressLine: true,
+      postalCode: true,
+      billingName: true,
+      billingCity: true,
+      billingDistrict: true,
+      billingAddressLine: true,
+      billingPostalCode: true,
+      invoiceType: true,
+      companyName: true,
+      taxNumber: true,
+      taxOffice: true,
       payment: { select: { status: true, provider: true, providerRef: true } },
     },
   });
@@ -31,8 +55,11 @@ export default async function PaymentPage({ params }: PaymentPageProps) {
   }
 
   // Test screen only while the mock provider is really active.
+  // Local preview shows the live wording instead.
   const mock =
-    order.payment?.provider === "mock" && activeProvider() === "mock";
+    order.payment?.provider === "mock" &&
+    activeProvider() === "mock" &&
+    !localPreview();
   const { email } = await getSellerProfile();
   const paid = order.payment?.status === "SUCCEEDED" || order.status === "PAID";
   const failed =
@@ -53,6 +80,46 @@ export default async function PaymentPage({ params }: PaymentPageProps) {
     order.status === "PENDING" &&
     order.payment?.status !== "SUCCEEDED" &&
     !underReview;
+
+  // Paid and confirmed: the "order received" screen.
+  if (!mock && confirmed) {
+    return (
+      <OrderConfirmation
+        order={{
+          number: order.number,
+          total: order.total,
+          hasAccount: Boolean(order.userId),
+          token,
+          email: order.email,
+          fullName: order.fullName,
+          city: order.city,
+          district: order.district,
+          addressLine: order.addressLine,
+          postalCode: order.postalCode,
+          billingName: order.billingName,
+          billingCity: order.billingCity,
+          billingDistrict: order.billingDistrict,
+          billingAddressLine: order.billingAddressLine,
+          billingPostalCode: order.billingPostalCode,
+          invoiceType: order.invoiceType,
+          companyName: order.companyName,
+          taxNumber: order.taxNumber,
+          taxOffice: order.taxOffice,
+        }}
+      />
+    );
+  }
+
+  // Card step failed: nothing charged, the cart is untouched; pay again.
+  if (!mock && canPay && failed) {
+    return (
+      <PaymentFailed
+        number={order.number}
+        total={order.total}
+        retry={<IyzicoPayForm token={token} retry />}
+      />
+    );
+  }
 
   return (
     <section className="mx-auto w-full max-w-xl px-4 py-8 sm:px-6 sm:py-12">

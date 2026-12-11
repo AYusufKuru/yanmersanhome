@@ -11,6 +11,12 @@ export function formatPersonName(value: string) {
     .join(" ");
 }
 
+/** Upper-cases only the first letter ("atatürk cad. no 5" → "Atatürk cad. no 5"). */
+export function capitalizeFirst(value: string) {
+  const text = value.trim();
+  return text.charAt(0).toLocaleUpperCase("tr-TR") + text.slice(1);
+}
+
 /**
  * Name shown publicly on reviews and questions: first name and the initial
  * of the last name ("Ayşe K."), so full names are not published.

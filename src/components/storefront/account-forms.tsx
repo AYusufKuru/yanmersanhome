@@ -1,6 +1,6 @@
 "use client";
 
-import { type ReactNode, useActionState, useState } from "react";
+import { type ReactNode, useActionState, useEffect, useState } from "react";
 import Link from "next/link";
 import {
   changePassword,
@@ -17,6 +17,7 @@ import {
   invalidClass,
   useFieldErrors,
 } from "@/components/storefront/use-field-errors";
+import { CityDistrictFields } from "@/components/storefront/city-select";
 
 const inputClass = `mt-2 h-12 w-full rounded-2xl border border-line bg-card px-4 text-base text-espresso outline-none ${invalidClass}`;
 
@@ -474,6 +475,7 @@ export function PasswordForm() {
 
 export type EditableAddress = {
   id: string;
+  label: string | null;
   fullName: string;
   phone: string;
   city: string;
@@ -482,14 +484,36 @@ export type EditableAddress = {
   postalCode: string | null;
 };
 
-export function AddressForm({ address }: { address?: EditableAddress } = {}) {
+export function AddressForm({
+  address,
+  onSaved,
+}: { address?: EditableAddress; onSaved?: () => void } = {}) {
   const [state, action, pending] = useActionState(createAddress, {});
   const { formProps, field, error } = useFieldErrors(state.fieldErrors);
+
+  // Lets a modal close itself once the address is stored.
+  useEffect(() => {
+    if (state.saved) {
+      onSaved?.();
+    }
+  }, [state, onSaved]);
 
   return (
     <form action={action} {...formProps} className="grid gap-4">
       {address ? <input type="hidden" name="id" value={address.id} /> : null}
       <Alert state={state} />
+      <label className="text-sm text-espresso">
+        Adres adı <span className="text-espresso/60">(isteğe bağlı)</span>
+        {error("label")}
+        <input
+          {...field("label")}
+          maxLength={40}
+          name="label"
+          placeholder="Örn. Ev, İş"
+          defaultValue={address?.label ?? ""}
+          className={inputClass}
+        />
+      </label>
       <label className="text-sm text-espresso">
         Ad soyad
         {error("fullName")}
@@ -518,32 +542,16 @@ export function AddressForm({ address }: { address?: EditableAddress } = {}) {
         />
       </label>
       <div className="grid gap-4 sm:grid-cols-2">
-        <label className="text-sm text-espresso">
-          Şehir
-          {error("city")}
-          <input
-            {...field("city")}
-            minLength={2}
-            maxLength={40}
-            name="city"
-            required
-            defaultValue={address?.city}
-            className={inputClass}
-          />
-        </label>
-        <label className="text-sm text-espresso">
-          İlçe
-          {error("district")}
-          <input
-            {...field("district")}
-            minLength={2}
-            maxLength={40}
-            name="district"
-            required
-            defaultValue={address?.district}
-            className={inputClass}
-          />
-        </label>
+        <CityDistrictFields
+          labelClass="text-sm text-espresso"
+          inputClass={inputClass}
+          cityName="city"
+          districtName="district"
+          cityDefault={address?.city}
+          districtDefault={address?.district}
+          field={field}
+          error={error}
+        />
       </div>
       <label className="text-sm text-espresso">
         Açık adres

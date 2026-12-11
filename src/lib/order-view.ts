@@ -1,5 +1,6 @@
 import { formatDate, formatPrice, formatSize } from "@/lib/format";
 import { customerStatusLabel, orderStatusLabel } from "@/lib/order-status";
+import { shownProvider } from "@/lib/payments/providers";
 
 type Money = { toString(): string };
 
@@ -99,7 +100,10 @@ export function presentOrder(order: PresentableOrder) {
 
   return {
     number: order.number,
-    statusLabel: customerStatusLabel(order.status, order.payment?.provider),
+    statusLabel: customerStatusLabel(
+      order.status,
+      shownProvider(order.payment?.provider),
+    ),
     createdLabel: formatDate(order.createdAt),
     lines: order.items.map((item) => ({
       id: item.id,
@@ -129,7 +133,10 @@ export function presentOrder(order: PresentableOrder) {
     giftNote: order.giftNote,
     events: order.events.map((event) => ({
       id: event.id,
-      label: customerStatusLabel(event.status, order.payment?.provider),
+      label: customerStatusLabel(
+        event.status,
+        shownProvider(order.payment?.provider),
+      ),
       when: formatDate(event.createdAt),
       note: event.note,
     })),

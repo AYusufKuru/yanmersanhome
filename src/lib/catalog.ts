@@ -417,6 +417,7 @@ async function loadActiveProduct(slug: string) {
 
   return {
     product,
+    categoryId: row.categoryId,
     related: listed.slice(1),
     sizing: {
       defaultWidth: row.defaultWidth,

@@ -11,12 +11,7 @@ const kinds = {
   webp: "image/webp",
 } as const;
 
-export function isLocalImagePath(value: string) {
-  return (
-    /^\/(?:catalog|uploads)\/[A-Za-z0-9._/-]+$/.test(value) &&
-    !value.includes("..")
-  );
-}
+export { isLocalImagePath } from "@/lib/admin/product-images";
 
 function sniff(bytes: Uint8Array) {
   if (bytes[0] === 0xff && bytes[1] === 0xd8 && bytes[2] === 0xff) {

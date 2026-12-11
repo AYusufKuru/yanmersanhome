@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
-import { PageHeader } from "@/components/admin/admin-ui";
+import Link from "next/link";
+import { PageHeader, secondaryButton } from "@/components/admin/admin-ui";
 import { notFound } from "next/navigation";
 import {
   deleteProduct,
@@ -41,8 +42,21 @@ export default async function EditProductPage({
       <PageHeader
         back={{ href: "/admin/urunler", label: "Ürünler" }}
         title={product.name}
+        description={`Stok kodu ${product.sku}`}
+        actions={
+          product.status === "ACTIVE" ? (
+            <Link
+              href={`/urun/${product.slug}`}
+              target="_blank"
+              className={secondaryButton}
+            >
+              Mağazada gör
+            </Link>
+          ) : null
+        }
       />
       <ProductForm
+        key={product.updatedAt.getTime()}
         action={updateProduct.bind(null, product.id)}
         categories={categories}
         submitLabel="Değişiklikleri kaydet"

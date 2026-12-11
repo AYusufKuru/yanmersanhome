@@ -4,9 +4,15 @@ import { unstable_rethrow } from "next/navigation";
 import { getCustomer, rememberAddress } from "@/lib/account";
 import { checkoutSchema } from "@/lib/checkout-schema";
 import { type FieldErrors, fieldIssues } from "@/lib/field-errors";
+import { prisma } from "@/lib/db";
 import { placeOrder } from "@/lib/order";
 import { openIyzicoCheckout } from "@/lib/payments/open-iyzico";
-import { activeProvider, liveChargeClosed } from "@/lib/payments/providers";
+import {
+  activeProvider,
+  liveChargeClosed,
+  localPreview,
+} from "@/lib/payments/providers";
+import { settleLocalPreview } from "@/lib/payments/settle";
 
 // `redirectTo` is opened with a full page load by the form: it is either
 // iyzico's hosted payment page or an order page carrying a secret token, which
@@ -157,6 +163,26 @@ export async function submitOrder(
   // If iyzico cannot be opened the order is saved but unpaid; its payment page
   // explains that and offers a retry.
   const paymentPage = `/siparis/${result.token}/odeme`;
+  // Local preview: the card step is skipped and the buyer lands on the same
+  // result page iyzico's callback would send them to.
+  if (localPreview()) {
+    try {
+      const placed = await prisma.order.findUnique({
+        where: { lookupToken: result.token },
+        select: { id: true },
+      });
+      if (placed) {
+        await settleLocalPreview(placed.id);
+      }
+    } catch (error) {
+      unstable_rethrow(error);
+      console.error(
+        "Yerel test ödemesi kaydedilemedi.",
+        error instanceof Error ? error.message : typeof error,
+      );
+    }
+    return { redirectTo: paymentPage };
+  }
   if (activeProvider() !== "iyzico") {
     return { redirectTo: paymentPage };
   }

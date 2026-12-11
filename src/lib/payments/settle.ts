@@ -1,5 +1,6 @@
 import "server-only";
 
+import { randomBytes } from "node:crypto";
 import { revalidatePath } from "next/cache";
 import { after } from "next/server";
 import { prisma } from "@/lib/db";
@@ -7,12 +8,46 @@ import { takeOrderStock } from "@/lib/order-stock";
 import { amountToKurus, canonicalAmount } from "@/lib/payments/amount";
 import type { VerifiedResult } from "@/lib/payments/iyzico";
 import { sendOrderMail } from "@/lib/order-mail";
-import { activeProvider } from "@/lib/payments/providers";
+import { activeProvider, localPreview } from "@/lib/payments/providers";
 import { verifyPayment, type PaymentPayload } from "@/lib/payments/signature";
 
 export { canonicalAmount };
 
 export class PaymentError extends Error {}
+
+type CartClient = Pick<typeof prisma, "order" | "cartItem" | "cart">;
+
+/**
+ * Once an order is paid, takes its lines out of the cart it came from (and
+ * the cart's coupon). Lines added to the cart since stay. Before payment the
+ * cart is never touched, so a failed payment keeps it as it was.
+ */
+async function emptyOrderCart(tx: CartClient, orderId: string) {
+  const order = await tx.order.findUnique({
+    where: { id: orderId },
+    select: {
+      cartId: true,
+      items: { select: { productId: true, sizeLabel: true } },
+    },
+  });
+  if (!order?.cartId) {
+    return;
+  }
+  const lines = order.items.flatMap((item) =>
+    item.productId
+      ? [{ productId: item.productId, sizeLabel: item.sizeLabel }]
+      : [],
+  );
+  if (lines.length > 0) {
+    await tx.cartItem.deleteMany({
+      where: { cartId: order.cartId, OR: lines },
+    });
+  }
+  await tx.cart.updateMany({
+    where: { id: order.cartId },
+    data: { couponId: null },
+  });
+}
 
 class StockShort extends Error {}
 
@@ -97,6 +132,7 @@ async function applyOutcome(confirmed: Confirmed) {
     if (!(await takeOrderStock(tx, payment.order.id))) {
       throw new StockShort();
     }
+    await emptyOrderCart(tx, payment.order.id);
 
     await tx.orderEvent.create({
       data: {
@@ -132,6 +168,41 @@ export async function settlePayment(body: MockCallback) {
       amountKurus: amountToKurus(body.amount),
       providerRef: body.providerRef,
       paidNote: "Test ödemesi kaydedildi. Para çekilmedi.",
+      failedNote: "Test ödemesi başarısız. Para çekilmedi.",
+    });
+  } catch (error) {
+    if (error instanceof StockShort) {
+      throw new PaymentError(
+        "Siparişteki bir parça satışta değil ya da stoğu yetmiyor. Ödeme alınmadı.",
+      );
+    }
+    throw error;
+  }
+}
+
+/**
+ * Local preview only: marks a fresh order paid as a test payment, standing in
+ * for the iyzico card step. No money moves; the note says so.
+ */
+export async function settleLocalPreview(orderId: string) {
+  if (!localPreview()) {
+    throw new PaymentError("Yerel önizleme kapalı.");
+  }
+  const payment = await prisma.payment.findUnique({
+    where: { orderId },
+    select: { amount: true, provider: true },
+  });
+  if (!payment || payment.provider !== "mock") {
+    throw new PaymentError("Bu siparişte test ödemesi yok.");
+  }
+  try {
+    return await applyOutcome({
+      orderId,
+      provider: "mock",
+      status: "SUCCEEDED",
+      amountKurus: amountToKurus(payment.amount),
+      providerRef: `mock_${randomBytes(8).toString("hex")}`,
+      paidNote: "Ödeme alındı (yerel test, para çekilmedi).",
       failedNote: "Test ödemesi başarısız. Para çekilmedi.",
     });
   } catch (error) {

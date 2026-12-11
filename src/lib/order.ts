@@ -8,11 +8,9 @@ import { isUniqueConflict } from "@/lib/admin/labels";
 import { cartCookieName } from "@/lib/cart-cookie";
 import { prisma } from "@/lib/db";
 import { formatPrice } from "@/lib/format";
-import { offersForProducts } from "@/lib/offer";
+import { loadOfferRules } from "@/lib/offer";
 import { activeProvider } from "@/lib/payments/providers";
 import { lira, quoteCart, type QuoteCoupon } from "@/lib/quote";
-import { after } from "next/server";
-import { sendOrderMail } from "@/lib/order-mail";
 import { unitLiraFromLabel, type AreaRates } from "@/lib/size-price";
 
 export type CheckoutDetails = {
@@ -102,7 +100,7 @@ export async function placeOrder(
     try {
       const lookupToken = await createOrder(token, details, userId);
       revalidatePath("/", "layout");
-      after(() => sendOrderMail({ lookupToken }, "placed"));
+      // No mail yet: an order counts once it is paid ("paid" mail).
       return { token: lookupToken };
     } catch (error) {
       if (error instanceof OrderError) {
@@ -155,6 +153,35 @@ async function createOrder(
       throw new OrderError("Sepet boş.");
     }
 
+    // A new attempt from the same cart closes earlier unpaid ones, so they
+    // neither show up as orders nor keep holding the cart's coupon. Orders
+    // whose payment went through or is under review are left alone.
+    const abandoned = await tx.order.findMany({
+      where: {
+        cartId: cart.id,
+        status: "PENDING",
+        payment: {
+          OR: [{ status: "FAILED" }, { status: "PENDING", providerRef: null }],
+        },
+      },
+      select: { id: true },
+    });
+    if (abandoned.length > 0) {
+      const ids = abandoned.map((order) => order.id);
+      await tx.couponUsage.deleteMany({ where: { orderId: { in: ids } } });
+      await tx.order.updateMany({
+        where: { id: { in: ids }, status: "PENDING" },
+        data: { status: "CANCELLED" },
+      });
+      await tx.orderEvent.createMany({
+        data: ids.map((orderId) => ({
+          orderId,
+          status: "CANCELLED" as const,
+          note: "Ödeme tamamlanmadı; sepetten yeni deneme başlatıldı.",
+        })),
+      });
+    }
+
     const products = await tx.product.findMany({
       where: { id: { in: cart.items.map((item) => item.productId) } },
       select: {
@@ -168,6 +195,7 @@ async function createOrder(
         areaDecrease: true,
         stock: true,
         status: true,
+        categoryId: true,
       },
     });
     const byId = new Map(products.map((product) => [product.id, product]));
@@ -226,10 +254,8 @@ async function createOrder(
       };
     }
 
-    const offers = await offersForProducts(
-      cart.items.map((item) => item.productId),
-      tx,
-    );
+    const now = new Date();
+    const offers = await loadOfferRules(tx, now);
     const quoted = quoteCart({
       lines: cart.items.map((item) => {
         const product = byId.get(item.productId)!;
@@ -238,15 +264,17 @@ async function createOrder(
           quantity: item.quantity,
           stock: product.stock,
           active: true,
-          offer: offers.get(item.productId) ?? null,
+          productId: product.id,
+          categoryId: product.categoryId,
         };
       }),
       coupon,
+      offers,
       shippingFeeKurus: settings ? toKurus(settings.shippingFee) : 0,
       freeShippingLimitKurus: settings?.freeShippingLimit
         ? toKurus(settings.freeShippingLimit)
         : null,
-      now: new Date(),
+      now,
     });
 
     if (quoted.couponMessage) {
@@ -272,6 +300,7 @@ async function createOrder(
         number: orderNumber(),
         lookupToken,
         userId,
+        cartId: cart.id,
         email: details.email,
         fullName: details.fullName,
         phone: details.phone,
@@ -302,6 +331,13 @@ async function createOrder(
         discount: money(quoted.discountKurus),
         shippingFee: money(quoted.shippingKurus),
         total: money(quoted.totalKurus),
+        offerSummary:
+          quoted.appliedOffers
+            .map(
+              (offer) =>
+                `${offer.label}: ${formatPrice(lira(offer.discountKurus))}`,
+            )
+            .join(" · ") || null,
         couponCode:
           cart.coupon && quoted.couponDiscountKurus > 0
             ? cart.coupon.code
@@ -345,12 +381,9 @@ async function createOrder(
       select: { lookupToken: true },
     });
 
-    await tx.cartItem.deleteMany({ where: { cartId: cart.id } });
-    await tx.cart.update({
-      where: { id: cart.id },
-      data: { couponId: null },
-    });
-
+    // The cart stays as it is until the payment succeeds
+    // (emptyOrderCart in lib/payments/settle.ts), so a failed or abandoned
+    // payment leaves the buyer's cart untouched.
     return order.lookupToken;
   });
 }

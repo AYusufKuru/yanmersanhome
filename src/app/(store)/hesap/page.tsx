@@ -1,8 +1,6 @@
 import { redirect } from "next/navigation";
 import type { Metadata } from "next";
-import Link from "next/link";
 import {
-  AddressForm,
   CustomerLoginForm,
   GuestLookupForm,
   PasswordForm,
@@ -14,11 +12,13 @@ import {
   type AccountTab,
 } from "@/components/storefront/account-tabs";
 import { GuestGate, type GuestTab } from "@/components/storefront/guest-gate";
-import { deleteAddress } from "@/app/(store)/hesap/actions";
+import { AccountOrders } from "@/components/storefront/account-orders";
+import { AddressBook } from "@/components/storefront/address-book";
 import { getCustomer, listAddresses } from "@/lib/account";
 import { prisma } from "@/lib/db";
-import { formatDate, formatPersonName, formatPrice } from "@/lib/format";
+import { formatDate, formatPersonName } from "@/lib/format";
 import { customerStatusLabel } from "@/lib/order-status";
+import { shownProvider } from "@/lib/payments/providers";
 
 export const metadata: Metadata = { title: "Hesap" };
 export const instant = false;
@@ -56,7 +56,16 @@ export default async function AccountPage({ searchParams }: AccountPageProps) {
   }
   const orders = customer
     ? await prisma.order.findMany({
-        where: { userId: customer.id },
+        // Only real orders: a checkout whose payment never went through is
+        // not listed (unpaid, or closed without a successful payment).
+        where: {
+          userId: customer.id,
+          status: { not: "PENDING" },
+          NOT: {
+            status: "CANCELLED",
+            payment: { isNot: { status: "SUCCEEDED" } },
+          },
+        },
         orderBy: { createdAt: "desc" },
         take: 50,
         select: {
@@ -66,6 +75,21 @@ export default async function AccountPage({ searchParams }: AccountPageProps) {
           total: true,
           createdAt: true,
           payment: { select: { provider: true } },
+          items: {
+            select: {
+              productName: true,
+              quantity: true,
+              product: {
+                select: {
+                  images: {
+                    orderBy: { sortOrder: "asc" },
+                    take: 1,
+                    select: { url: true, alt: true },
+                  },
+                },
+              },
+            },
+          },
         },
       })
     : [];
@@ -86,100 +110,40 @@ export default async function AccountPage({ searchParams }: AccountPageProps) {
             <AccountTabs
               tab={accountTab(bolum)}
               orders={
-                <>
-                  <h2 className="font-display text-xl text-espresso">
-                    Siparişler
-                  </h2>
-                  {orders.length > 0 ? (
-                    <ul className="mt-3 space-y-2">
-                      {orders.map((order) => (
-                        <li key={order.id}>
-                          <Link
-                            href={`/hesap/siparisler/${order.id}`}
-                            className="flex items-center justify-between gap-3 rounded-2xl bg-card px-5 py-3 text-sm"
-                          >
-                            <span className="text-espresso">
-                              {order.number}
-                              <span className="mt-0.5 block text-xs text-espresso/70">
-                                {formatDate(order.createdAt)}
-                              </span>
-                            </span>
-                            <span className="text-espresso/80">
-                              {customerStatusLabel(
-                                order.status,
-                                order.payment?.provider,
-                              )}{" "}
-                              · {formatPrice(Number(order.total.toString()))}
-                            </span>
-                          </Link>
-                        </li>
-                      ))}
-                    </ul>
-                  ) : (
-                    <p className="mt-3 text-base leading-6 text-espresso/80">
-                      Hesabınıza bağlı sipariş yok.
-                    </p>
-                  )}
-                </>
+                <AccountOrders
+                  orders={orders.map((order) => ({
+                    id: order.id,
+                    number: order.number,
+                    status: order.status,
+                    statusLabel: customerStatusLabel(
+                      order.status,
+                      shownProvider(order.payment?.provider),
+                    ),
+                    total: order.total,
+                    date: formatDate(order.createdAt),
+                    items: order.items.map((item) => ({
+                      name: item.productName,
+                      quantity: item.quantity,
+                      image: item.product?.images[0]?.url ?? null,
+                      imageAlt:
+                        item.product?.images[0]?.alt || item.productName,
+                    })),
+                  }))}
+                />
               }
               addresses={
-                <>
-                  <h2 className="font-display text-xl text-espresso">
-                    Adresler
-                  </h2>
-                  {addresses.length > 0 ? (
-                    <ul className="mt-3 space-y-2">
-                      {addresses.map((address) => (
-                        <li
-                          key={address.id}
-                          className="rounded-2xl bg-card px-5 py-3 text-sm leading-6"
-                        >
-                          <p className="text-espresso">{address.fullName}</p>
-                          <p className="text-espresso/75">{address.phone}</p>
-                          <p className="text-espresso/75">
-                            {address.line}, {address.district} / {address.city}
-                            {address.postalCode ? ` ${address.postalCode}` : ""}
-                          </p>
-                          <details className="mt-2 group">
-                            <summary className="inline cursor-pointer text-sm text-coffee underline-offset-4 hover:underline">
-                              Düzenle
-                            </summary>
-                            <div className="mt-3">
-                              <AddressForm address={address} />
-                            </div>
-                          </details>
-                          <form action={deleteAddress} className="mt-2">
-                            <input type="hidden" name="id" value={address.id} />
-                            <button
-                              type="submit"
-                              className="text-sm text-danger"
-                            >
-                              Sil
-                            </button>
-                          </form>
-                        </li>
-                      ))}
-                    </ul>
-                  ) : (
-                    <p className="mt-3 text-base leading-6 text-espresso/80">
-                      Kayıtlı adres yok.
-                    </p>
-                  )}
-                  {addresses.length < 10 ? (
-                    <div className="mt-6">
-                      <h3 className="font-display text-lg text-espresso">
-                        Yeni adres
-                      </h3>
-                      <div className="mt-3">
-                        <AddressForm />
-                      </div>
-                    </div>
-                  ) : (
-                    <p className="mt-4 text-sm text-espresso/75">
-                      En fazla 10 adres kaydedilir.
-                    </p>
-                  )}
-                </>
+                <AddressBook
+                  addresses={addresses.map((address) => ({
+                    id: address.id,
+                    label: address.label,
+                    fullName: address.fullName,
+                    phone: address.phone,
+                    city: address.city,
+                    district: address.district,
+                    line: address.line,
+                    postalCode: address.postalCode,
+                  }))}
+                />
               }
               profile={
                 <>

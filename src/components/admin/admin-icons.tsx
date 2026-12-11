@@ -131,3 +131,13 @@ export function PlusIcon(props: IconProps) {
     </Icon>
   );
 }
+
+export function TruckIcon(props: IconProps) {
+  return (
+    <Icon {...props}>
+      <path d="M3.5 6.5h10v9.5h-10zM13.5 9.5h3.8l3.2 3.4V16h-7" />
+      <circle cx="7" cy="17.5" r="1.6" />
+      <circle cx="16.5" cy="17.5" r="1.6" />
+    </Icon>
+  );
+}

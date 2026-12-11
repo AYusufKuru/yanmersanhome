@@ -1,10 +1,12 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
+import { after } from "next/server";
 import { redirect } from "next/navigation";
 import { z } from "zod";
 import { requireAdmin } from "@/lib/auth";
 import { prisma } from "@/lib/db";
+import { notifyQuestionAnswered } from "@/lib/notify-mail";
 
 const id = z.string().trim().min(1).max(64);
 const answer = z.object({
@@ -90,6 +92,8 @@ export async function answerQuestionAsStore(formData: FormData) {
       body: parsed.data.body,
     },
   });
+  const { questionId, body } = parsed.data;
+  after(() => notifyQuestionAnswered(questionId, body));
   refresh(question.product.slug);
   redirect(`${back}?sekme=sorular&bildirim=cevaplandi`);
 }

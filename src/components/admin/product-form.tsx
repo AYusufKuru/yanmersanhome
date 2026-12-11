@@ -6,6 +6,9 @@ import {
   useEffect,
   useRef,
   useState,
+  type InputHTMLAttributes,
+  type ReactNode,
+  type TextareaHTMLAttributes,
 } from "react";
 import {
   discardAdminImages,
@@ -14,14 +17,19 @@ import {
 } from "@/app/admin/(panel)/urunler/actions";
 import { useAdminToast } from "@/components/admin/admin-toast";
 import { ConfirmDialog } from "@/components/admin/confirm-dialog";
-import { productStatusLabel } from "@/lib/admin/labels";
+import {
+  ProductImages,
+  type ImageItem,
+} from "@/components/admin/product-images";
 import { shrinkImage } from "@/components/admin/shrink-image";
+import { productStatusLabel } from "@/lib/admin/labels";
+import { imageLimit } from "@/lib/admin/product-images";
 
 const inputClass =
-  "mt-2 h-10 w-full rounded-lg border border-line bg-card px-3 text-base sm:text-sm text-espresso outline-none focus:border-coffee focus:ring-2 focus:ring-coffee/15";
+  "h-10 w-full rounded-lg border border-line bg-card px-3 text-base text-espresso outline-none transition placeholder:text-muted/70 focus:border-coffee focus:ring-2 focus:ring-coffee/15 sm:text-sm";
 
 const areaClass =
-  "mt-2 min-h-24 w-full rounded-lg border border-line bg-card px-3 py-2 text-base sm:text-sm text-espresso outline-none focus:border-coffee focus:ring-2 focus:ring-coffee/15";
+  "min-h-24 w-full rounded-lg border border-line bg-card px-3 py-2 text-base leading-6 text-espresso outline-none transition placeholder:text-muted/70 focus:border-coffee focus:ring-2 focus:ring-coffee/15 sm:text-sm";
 
 export type ProductFormValues = {
   name: string;
@@ -55,6 +63,109 @@ async function unusedDelete(): Promise<FormState> {
   return {};
 }
 
+const statusHint: Record<ProductFormValues["status"], string> = {
+  ACTIVE: "Mağazada görünür ve satın alınabilir.",
+  DRAFT: "Yalnızca panelde görünür; hazırlarken kullanın.",
+  ARCHIVED: "Satıştan kalktı; mağazada listelenmez.",
+};
+
+function Section({
+  title,
+  hint,
+  aside,
+  children,
+}: {
+  title: string;
+  hint?: string;
+  aside?: ReactNode;
+  children: ReactNode;
+}) {
+  return (
+    <section className="rounded-xl border border-line bg-card p-4 sm:p-6">
+      <div className="mb-5 flex items-start justify-between gap-3">
+        <div>
+          <h2 className="text-base font-semibold text-espresso">{title}</h2>
+          {hint ? (
+            <p className="mt-1 text-xs leading-5 text-muted">{hint}</p>
+          ) : null}
+        </div>
+        {aside}
+      </div>
+      {children}
+    </section>
+  );
+}
+
+function Label({
+  text,
+  hint,
+  counter,
+  children,
+}: {
+  text: string;
+  hint?: ReactNode;
+  counter?: { value: number; max: number };
+  children: ReactNode;
+}) {
+  return (
+    <label className="grid gap-1.5 text-sm text-espresso">
+      <span className="flex items-baseline justify-between gap-2">
+        <span className="font-medium">{text}</span>
+        {counter ? (
+          <span
+            className={`text-xs tabular-nums ${
+              counter.value > counter.max ? "text-danger" : "text-muted"
+            }`}
+          >
+            {counter.value}/{counter.max}
+          </span>
+        ) : null}
+      </span>
+      {children}
+      {hint ? (
+        <span className="text-xs leading-5 text-muted">{hint}</span>
+      ) : null}
+    </label>
+  );
+}
+
+function Input({
+  prefix,
+  suffix,
+  ...props
+}: {
+  prefix?: string;
+  suffix?: string;
+} & InputHTMLAttributes<HTMLInputElement>) {
+  if (!prefix && !suffix) {
+    return <input {...props} className={inputClass} />;
+  }
+  return (
+    <span className="relative block">
+      {prefix ? (
+        <span className="pointer-events-none absolute top-1/2 left-3 -translate-y-1/2 text-sm text-muted">
+          {prefix}
+        </span>
+      ) : null}
+      <input
+        {...props}
+        className={`${inputClass} ${prefix ? (prefix.length > 2 ? "pl-14" : "pl-7") : ""} ${suffix ? "pr-14" : ""}`}
+      />
+      {suffix ? (
+        <span className="pointer-events-none absolute top-1/2 right-3 -translate-y-1/2 text-xs text-muted">
+          {suffix}
+        </span>
+      ) : null}
+    </span>
+  );
+}
+
+function Area(props: TextareaHTMLAttributes<HTMLTextAreaElement>) {
+  return (
+    <textarea {...props} className={`${areaClass} ${props.className ?? ""}`} />
+  );
+}
+
 export function ProductForm({
   action,
   values,
@@ -75,17 +186,30 @@ export function ProductForm({
     deleteAction ?? unusedDelete,
     {},
   );
-  const [preparing, setPreparing] = useState(false);
+  const [preparing, setPreparing] = useState<string | null>(null);
   const [prepareError, setPrepareError] = useState<string | null>(null);
-  const [previews, setPreviews] = useState<string[]>([]);
-  const previewsRef = useRef<string[]>([]);
   const [confirm, setConfirm] = useState<"save" | "delete" | null>(null);
+  const [images, setImages] = useState<ImageItem[]>(() =>
+    values.images.map((image) => ({
+      key: image.id,
+      ref: `id:${image.id}`,
+      src: image.url,
+      file: null,
+      alt: image.alt,
+    })),
+  );
+  const [name, setName] = useState(values.name);
+  const [slug, setSlug] = useState(values.slug);
+  const [summary, setSummary] = useState(values.summary);
+  const [seoTitle, setSeoTitle] = useState(values.seoTitle);
+  const [seoDescription, setSeoDescription] = useState(values.seoDescription);
+  const [status, setStatus] = useState(values.status);
   const uploaded = useRef<string[]>([]);
   const formRef = useRef<HTMLFormElement>(null);
   const toasted = useRef<string | null>(null);
   const notify = useAdminToast();
   const message = prepareError ?? state.error ?? deleteState.error;
-  const busy = pending || preparing || deletePending;
+  const busy = pending || preparing !== null || deletePending;
 
   useEffect(() => {
     if (!message || toasted.current === message) {
@@ -94,25 +218,6 @@ export function ProductForm({
     toasted.current = message;
     notify(message, "err");
   }, [message, notify]);
-
-  useEffect(() => {
-    return () => {
-      for (const url of previewsRef.current) {
-        URL.revokeObjectURL(url);
-      }
-    };
-  }, []);
-
-  function showPickedImages(files: FileList | null) {
-    for (const url of previewsRef.current) {
-      URL.revokeObjectURL(url);
-    }
-    const next = files
-      ? [...files].map((file) => URL.createObjectURL(file))
-      : [];
-    previewsRef.current = next;
-    setPreviews(next);
-  }
 
   useEffect(() => {
     if (pending || !state.error || uploaded.current.length === 0) {
@@ -131,21 +236,26 @@ export function ProductForm({
     const formData = new FormData(form);
     setConfirm(null);
     setPrepareError(null);
-    setPreparing(true);
+    toasted.current = null;
+    const fresh = images.filter((item) => item.file).length;
+    setPreparing(
+      fresh > 0 ? `Görseller yükleniyor 0/${fresh}` : "Kaydediliyor",
+    );
     void (async () => {
-      const files = formData
-        .getAll("images")
-        .filter((item): item is File => item instanceof File && item.size > 0);
-      formData.delete("images");
+      const list: { ref: string; alt: string }[] = [];
       const savedUrls: string[] = [];
-      for (const file of files) {
-        const next = await shrinkImage(file);
+      for (const item of images) {
+        if (!item.file) {
+          list.push({ ref: item.ref ?? "", alt: item.alt });
+          continue;
+        }
+        const next = await shrinkImage(item.file);
         if (next.size > 3_500_000) {
           await discardAdminImages(savedUrls);
           setPrepareError(
             "Bir görsel küçültüldükten sonra hâlâ çok büyük. Onu çıkarıp yeniden deneyin.",
           );
-          setPreparing(false);
+          setPreparing(null);
           return;
         }
         const body = new FormData();
@@ -154,14 +264,17 @@ export function ProductForm({
         if (!saved.url) {
           await discardAdminImages(savedUrls);
           setPrepareError(saved.error ?? "Görsel kaydedilemedi.");
-          setPreparing(false);
+          setPreparing(null);
           return;
         }
         savedUrls.push(saved.url);
         formData.append("uploadedUrl", saved.url);
+        list.push({ ref: `url:${saved.url}`, alt: item.alt });
+        setPreparing(`Görseller yükleniyor ${savedUrls.length}/${fresh}`);
       }
+      formData.set("imageList", JSON.stringify(list));
       uploaded.current = savedUrls;
-      setPreparing(false);
+      setPreparing(null);
       startTransition(() => {
         formAction(formData);
       });
@@ -188,41 +301,241 @@ export function ProductForm({
           confirmLabel: "Kaydet",
         };
 
+  const saveText = preparing ?? (pending ? "Kaydediliyor" : submitLabel);
+  const previewTitle = seoTitle.trim() || name.trim() || "Ürün adı";
+  const previewText =
+    seoDescription.trim() ||
+    summary.trim() ||
+    "Arama sonuçlarında görünecek kısa açıklama.";
+  const previewSlug = slug.trim() || "urun-adi";
+
   return (
     <form
       ref={formRef}
       action={formAction}
-      className="flex flex-col gap-6 rounded-xl border border-line bg-card p-5 sm:p-7"
+      className="grid items-start gap-5 xl:grid-cols-[minmax(0,1fr)_20rem]"
       onSubmit={(event) => {
         event.preventDefault();
         setConfirm("save");
       }}
     >
-      <div className="grid items-start gap-6 lg:grid-cols-2">
-        <div className="flex flex-col gap-4">
-          <div className="grid gap-4 sm:grid-cols-2">
-            <label className="text-sm text-espresso">
-              Ad
-              <input
+      <div className="flex min-w-0 flex-col gap-5">
+        <Section title="Temel bilgiler">
+          <div className="grid gap-4">
+            <Label text="Ürün adı">
+              <Input
                 name="name"
                 required
-                defaultValue={values.name}
-                className={inputClass}
+                value={name}
+                onChange={(event) => setName(event.target.value)}
+                placeholder="Örn. Carrara mermer sehpa"
               />
-            </label>
-            <label className="text-sm text-espresso">
-              Kısa adres
-              <input
+            </Label>
+            <Label
+              text="Kısa adres"
+              hint="Boş bırakırsanız ürün adından üretilir."
+            >
+              <Input
                 name="slug"
-                defaultValue={values.slug}
-                placeholder="Boşsa addan üretilir"
-                className={inputClass}
+                prefix="/urun/"
+                value={slug}
+                onChange={(event) => setSlug(event.target.value)}
+                placeholder="carrara-mermer-sehpa"
               />
-            </label>
+            </Label>
+            <Label
+              text="Kısa açıklama"
+              hint="Ürün adının altında ve listelerde görünür."
+              counter={{ value: summary.length, max: 300 }}
+            >
+              <Area
+                name="summary"
+                value={summary}
+                onChange={(event) => setSummary(event.target.value)}
+                className="min-h-20"
+              />
+            </Label>
+            <Label text="Açıklama">
+              <Area
+                name="description"
+                defaultValue={values.description}
+                className="min-h-36"
+              />
+            </Label>
+            <Label
+              text="Ürün bilgileri"
+              hint="Her satıra bir bilgi yazın. İki nokta üst üste etiketi değerden ayırır."
+            >
+              <Area
+                name="details"
+                defaultValue={values.details}
+                placeholder={"Malzeme: Porselen\nÖlçü: 30 × 20 cm"}
+              />
+            </Label>
           </div>
+        </Section>
+
+        <Section
+          title="Görseller"
+          hint="Karışık yükleyin, sonra sürükleyerek sıralayın."
+          aside={
+            <span className="shrink-0 rounded-full bg-background px-2.5 py-1 text-xs text-muted tabular-nums">
+              {images.length}/{imageLimit}
+            </span>
+          }
+        >
+          <ProductImages items={images} setItems={setImages} disabled={busy} />
+        </Section>
+
+        <Section
+          title="Ölçü ve cm² fiyatı"
+          hint="Satış fiyatı varsayılan ölçüye aittir. Müşteri büyütünce fazla cm² büyüme tutarıyla eklenir, küçültünce eksik cm² küçülme tutarıyla düşer. Ölçüsüz ürünlerde en ve boyu boş bırakın."
+        >
           <div className="grid gap-4 sm:grid-cols-2">
-            <label className="text-sm text-espresso">
-              Kategori
+            <Label text="Varsayılan en">
+              <Input
+                name="defaultWidth"
+                type="number"
+                min={0}
+                max={400}
+                suffix="cm"
+                defaultValue={values.defaultWidth}
+              />
+            </Label>
+            <Label text="Varsayılan boy">
+              <Input
+                name="defaultHeight"
+                type="number"
+                min={0}
+                max={400}
+                suffix="cm"
+                defaultValue={values.defaultHeight}
+              />
+            </Label>
+            <Label text="Büyüme tutarı">
+              <Input
+                name="areaIncrease"
+                required
+                inputMode="decimal"
+                prefix="₺"
+                suffix="/ cm²"
+                defaultValue={values.areaIncrease}
+                placeholder="0,00"
+              />
+            </Label>
+            <Label text="Küçülme tutarı">
+              <Input
+                name="areaDecrease"
+                required
+                inputMode="decimal"
+                prefix="₺"
+                suffix="/ cm²"
+                defaultValue={values.areaDecrease}
+                placeholder="0,00"
+              />
+            </Label>
+          </div>
+        </Section>
+
+        <Section
+          title="Arama motoru görünümü"
+          hint="Boş bırakırsanız ürün adı ve kısa açıklama kullanılır."
+        >
+          <div className="mb-5 rounded-lg border border-line bg-background p-4">
+            <p className="truncate text-xs text-muted">
+              yanmersanhome › urun › {previewSlug}
+            </p>
+            <p className="mt-1 truncate text-lg leading-snug text-[#1a0dab]">
+              {previewTitle}
+            </p>
+            <p className="mt-1 line-clamp-2 text-sm leading-5 text-muted">
+              {previewText}
+            </p>
+          </div>
+          <div className="grid gap-4">
+            <Label
+              text="SEO başlığı"
+              counter={{ value: seoTitle.length, max: 60 }}
+            >
+              <Input
+                name="seoTitle"
+                maxLength={160}
+                value={seoTitle}
+                onChange={(event) => setSeoTitle(event.target.value)}
+              />
+            </Label>
+            <Label
+              text="SEO açıklaması"
+              counter={{ value: seoDescription.length, max: 160 }}
+            >
+              <Area
+                name="seoDescription"
+                maxLength={300}
+                value={seoDescription}
+                onChange={(event) => setSeoDescription(event.target.value)}
+                className="min-h-20"
+              />
+            </Label>
+          </div>
+        </Section>
+      </div>
+
+      <aside className="flex flex-col gap-5 xl:sticky xl:top-6">
+        <Section title="Yayın">
+          <div
+            role="radiogroup"
+            aria-label="Durum"
+            className="grid grid-cols-3 gap-1 rounded-lg bg-background p-1"
+          >
+            {(["ACTIVE", "DRAFT", "ARCHIVED"] as const).map((value) => (
+              <label
+                key={value}
+                className={`cursor-pointer rounded-md px-2 py-1.5 text-center text-sm transition ${
+                  status === value
+                    ? "bg-card font-medium text-espresso shadow-sm"
+                    : "text-muted hover:text-espresso"
+                }`}
+              >
+                <input
+                  type="radio"
+                  name="status"
+                  value={value}
+                  checked={status === value}
+                  onChange={() => setStatus(value)}
+                  className="sr-only"
+                />
+                {productStatusLabel[value]}
+              </label>
+            ))}
+          </div>
+          <p className="mt-2 text-xs leading-5 text-muted">
+            {statusHint[status]}
+          </p>
+          <label className="mt-4 flex cursor-pointer items-start justify-between gap-4 rounded-lg border border-line px-3 py-3">
+            <span>
+              <span className="block text-sm font-medium text-espresso">
+                Öne çıkan
+              </span>
+              <span className="mt-0.5 block text-xs leading-5 text-muted">
+                Ana sayfa kaydırıcısında gösterilir.
+              </span>
+            </span>
+            <input
+              name="featured"
+              type="checkbox"
+              defaultChecked={values.featured}
+              className="peer sr-only"
+            />
+            <span
+              aria-hidden
+              className="relative mt-0.5 h-6 w-11 shrink-0 rounded-full bg-line transition peer-checked:bg-espresso peer-focus-visible:ring-2 peer-focus-visible:ring-coffee/40 after:absolute after:top-0.5 after:left-0.5 after:h-5 after:w-5 after:rounded-full after:bg-card after:shadow after:transition peer-checked:after:translate-x-5"
+            />
+          </label>
+        </Section>
+
+        <Section title="Fiyat ve stok">
+          <div className="grid gap-4">
+            <Label text="Kategori">
               <select
                 name="categoryId"
                 required
@@ -236,282 +549,77 @@ export function ProductForm({
                   </option>
                 ))}
               </select>
-            </label>
-            <label className="text-sm text-espresso">
-              Durum
-              <select
-                name="status"
-                defaultValue={values.status}
-                className={inputClass}
-              >
-                {Object.entries(productStatusLabel).map(([value, label]) => (
-                  <option key={value} value={value}>
-                    {label}
-                  </option>
-                ))}
-              </select>
-              <span className="mt-2 block text-sm text-muted">
-                Taslak ve arşiv sitede listelenmez.
-              </span>
-            </label>
-          </div>
-          <div className="grid gap-4 sm:grid-cols-2">
-            <label className="text-sm text-espresso">
-              Satış fiyatı
-              <input
+            </Label>
+            <Label
+              text="Satış fiyatı"
+              hint="İndirim etiketi elle girilmez: fiyatı düşürünce son 30 günün en düşük fiyatı üstü çizili gösterilir."
+            >
+              <Input
                 name="price"
                 required
                 inputMode="decimal"
+                prefix="₺"
                 defaultValue={values.price}
                 placeholder="1890,00"
-                className={inputClass}
               />
-            </label>
-            <p className="self-end text-xs leading-5 text-muted">
-              İndirim etiketi elle girilmez: fiyatı düşürdüğünüzde, son 30 günün
-              en düşük fiyatı mağazada üstü çizili gösterilir.
-            </p>
-          </div>
-          <div className="grid gap-4 sm:grid-cols-[1fr_7rem]">
-            <label className="text-sm text-espresso">
-              Stok kodu
-              <input
-                name="sku"
-                required
-                defaultValue={values.sku}
-                className={inputClass}
-              />
-            </label>
-            <label className="text-sm text-espresso">
-              Stok
-              <input
-                name="stock"
-                type="number"
-                min={0}
-                required
-                defaultValue={values.stock}
-                className={inputClass}
-              />
-            </label>
-          </div>
-          <label className="flex w-fit items-center gap-2 text-sm text-espresso">
-            <input
-              name="featured"
-              type="checkbox"
-              defaultChecked={values.featured}
-              className="h-4 w-4 accent-espresso"
-            />
-            Öne çıkan (ana sayfa kaydırıcısı)
-          </label>
-          <div className="grid gap-4 sm:grid-cols-2">
-            <label className="text-sm text-espresso">
-              Kısa açıklama
-              <textarea
-                name="summary"
-                defaultValue={values.summary}
-                className={areaClass}
-              />
-            </label>
-            <label className="text-sm text-espresso">
-              Açıklama
-              <textarea
-                name="description"
-                defaultValue={values.description}
-                className={areaClass}
-              />
-            </label>
-          </div>
-          <label className="text-sm text-espresso">
-            Ürün bilgileri
-            <textarea
-              name="details"
-              defaultValue={values.details}
-              placeholder={"Malzeme: Porselen\nÖlçü: 30 × 20 cm"}
-              className={areaClass}
-            />
-            <span className="mt-2 block text-sm text-muted">
-              Her satıra bir bilgi yazın. İki nokta üst üste etiketi değerden
-              ayırır.
-            </span>
-          </label>
-          <div className="grid gap-4 sm:grid-cols-2">
-            <label className="text-sm text-espresso">
-              Varsayılan en (cm, ölçüsüz ürünse boş)
-              <input
-                name="defaultWidth"
-                type="number"
-                min={0}
-                max={400}
-                defaultValue={values.defaultWidth}
-                className={inputClass}
-              />
-            </label>
-            <label className="text-sm text-espresso">
-              Varsayılan boy (cm, ölçüsüz ürünse boş)
-              <input
-                name="defaultHeight"
-                type="number"
-                min={0}
-                max={400}
-                defaultValue={values.defaultHeight}
-                className={inputClass}
-              />
-            </label>
-            <label className="text-sm text-espresso">
-              Büyüme tutarı (TL / cm²)
-              <input
-                name="areaIncrease"
-                required
-                inputMode="decimal"
-                defaultValue={values.areaIncrease}
-                placeholder="0,00"
-                className={inputClass}
-              />
-            </label>
-            <label className="text-sm text-espresso">
-              Küçülme tutarı (TL / cm²)
-              <input
-                name="areaDecrease"
-                required
-                inputMode="decimal"
-                defaultValue={values.areaDecrease}
-                placeholder="0,00"
-                className={inputClass}
-              />
-            </label>
-          </div>
-          <p className="-mt-2 text-sm text-muted">
-            Satış fiyatı varsayılan ölçüye aittir. Müşteri büyütünce fazla cm²
-            büyüme tutarıyla eklenir, küçültünce eksik cm² düşüş tutarıyla iner.
-          </p>
-        </div>
-        <div className="flex flex-col gap-5 lg:border-l lg:border-line lg:pl-6">
-          <div className="flex flex-col gap-4">
-            <p className="text-xs tracking-[0.16em] text-coffee uppercase">
-              Görseller
-            </p>
-            {values.images.length > 0 ? (
-              <ul className="flex flex-wrap gap-3">
-                {values.images.map((image) => (
-                  <li key={image.id} className="w-24">
-                    <label className="block text-xs text-espresso">
-                      {/* eslint-disable-next-line @next/next/no-img-element */}
-                      <img
-                        src={image.url}
-                        alt={image.alt}
-                        className="h-24 w-24 rounded-2xl object-cover"
-                      />
-                      <span className="mt-2 flex items-center gap-1.5">
-                        <input
-                          type="checkbox"
-                          name="removeImage"
-                          value={image.id}
-                          className="h-4 w-4 accent-espresso"
-                        />
-                        Kaldır
-                      </span>
-                    </label>
-                  </li>
-                ))}
-              </ul>
-            ) : null}
-            <label className="text-sm text-espresso">
-              Görsel yükle
-              <span className="mt-2 flex cursor-pointer flex-col items-center justify-center gap-1 rounded-2xl border border-dashed border-coffee/40 bg-background px-4 py-5 text-center">
-                <span className="text-sm text-espresso">Dosya seç</span>
-                <span className="text-sm text-muted">
-                  Birden fazla JPEG, PNG veya WebP
-                </span>
-                <input
-                  name="images"
-                  type="file"
-                  accept="image/jpeg,image/png,image/webp"
-                  multiple
-                  className="sr-only"
-                  onChange={(event) => showPickedImages(event.target.files)}
+            </Label>
+            <div className="grid grid-cols-[1fr_6.5rem] gap-3">
+              <Label text="Stok kodu">
+                <Input name="sku" required defaultValue={values.sku} />
+              </Label>
+              <Label text="Stok">
+                <Input
+                  name="stock"
+                  type="number"
+                  min={0}
+                  required
+                  suffix="adet"
+                  defaultValue={values.stock}
                 />
-              </span>
-            </label>
-            {previews.length > 0 ? (
-              <ul className="flex flex-wrap gap-3">
-                {previews.map((url) => (
-                  <li key={url}>
-                    {/* eslint-disable-next-line @next/next/no-img-element */}
-                    <img
-                      src={url}
-                      alt=""
-                      className="h-24 w-24 rounded-2xl object-cover"
-                    />
-                  </li>
-                ))}
-              </ul>
-            ) : null}
-            <div className="grid gap-4 sm:grid-cols-2">
-              <label className="text-sm text-espresso">
-                Görsel yolu
-                <input
-                  name="imagePath"
-                  placeholder="/uploads/ornek.jpg"
-                  className={inputClass}
-                />
-              </label>
-              <label className="text-sm text-espresso">
-                Yeni görselin açıklaması
-                <input name="imageAlt" className={inputClass} />
-              </label>
+              </Label>
             </div>
           </div>
-          <div className="flex flex-col gap-4 border-t border-line pt-5">
-            <p className="text-xs tracking-[0.16em] text-coffee uppercase">
-              Arama
+        </Section>
+
+        <div className="flex flex-col gap-2">
+          {message ? (
+            <p role="alert" className="text-sm text-danger">
+              {message}
             </p>
-            <label className="text-sm text-espresso">
-              SEO başlığı
-              <input
-                name="seoTitle"
-                defaultValue={values.seoTitle}
-                className={inputClass}
-              />
-            </label>
-            <label className="text-sm text-espresso">
-              SEO açıklaması
-              <textarea
-                name="seoDescription"
-                defaultValue={values.seoDescription}
-                className={`${areaClass} min-h-20`}
-              />
-            </label>
-          </div>
-        </div>
-      </div>
-      {message ? (
-        <p role="alert" className="text-sm text-danger">
-          {message}
-        </p>
-      ) : null}
-      <div
-        className={`flex flex-wrap items-center gap-3 border-t border-line pt-5 ${
-          deleteAction ? "justify-between" : "justify-end"
-        }`}
-      >
-        {deleteAction ? (
+          ) : null}
           <button
-            type="button"
+            type="submit"
             disabled={busy}
-            onClick={() => setConfirm("delete")}
-            className="inline-flex h-10 items-center justify-center rounded-lg bg-danger font-medium px-5 text-sm text-background disabled:opacity-60"
+            className="hidden h-11 items-center justify-center rounded-lg bg-espresso px-5 text-sm font-medium text-background transition hover:bg-coffee disabled:opacity-60 xl:inline-flex"
           >
-            {deletePending ? "Siliniyor" : "Ürünü sil"}
+            {saveText}
           </button>
-        ) : null}
+          {deleteAction ? (
+            <button
+              type="button"
+              disabled={busy}
+              onClick={() => setConfirm("delete")}
+              className="inline-flex h-10 items-center justify-center rounded-lg px-5 text-sm text-danger transition hover:bg-danger/10 disabled:opacity-60"
+            >
+              {deletePending ? "Siliniyor" : "Ürünü sil"}
+            </button>
+          ) : null}
+        </div>
+      </aside>
+
+      <div className="sticky bottom-0 z-10 -mx-4 flex items-center justify-between gap-3 border-t border-line bg-background/95 px-4 py-3 backdrop-blur sm:-mx-6 sm:px-6 xl:hidden">
+        <span className="min-w-0 truncate text-sm text-muted">
+          {productStatusLabel[status]} · {images.length} görsel
+        </span>
         <button
           type="submit"
           disabled={busy}
-          className="inline-flex h-10 items-center justify-center rounded-lg bg-espresso font-medium hover:bg-coffee px-5 text-sm text-background disabled:opacity-60"
+          className="inline-flex h-10 shrink-0 items-center justify-center rounded-lg bg-espresso px-5 text-sm font-medium text-background transition hover:bg-coffee disabled:opacity-60"
         >
-          {pending || preparing ? "Kaydediliyor" : submitLabel}
+          {saveText}
         </button>
       </div>
+
       {confirm === "save" ? (
         <ConfirmDialog
           title={saveCopy.title}

@@ -1,46 +1,129 @@
 import "server-only";
 
 import { prisma } from "@/lib/db";
+import {
+  offerLabel,
+  ruleCovers,
+  ruleProblem,
+  type OfferRule,
+} from "@/lib/offer-rules";
 
-export type ProductOffer = {
-  minQuantity: number;
-  percent: number;
-};
+type OfferDb = Pick<typeof prisma, "offer" | "category">;
 
-export function offerLabel(offer: ProductOffer) {
-  return `${offer.minQuantity} ürün alana %${offer.percent} indirim`;
+function kurus(value: { toString(): string } | null) {
+  return value === null ? null : Math.round(Number(value.toString()) * 100);
 }
 
-// Pass the transaction client when called inside a transaction, otherwise the
-// query waits for a second pool connection while the transaction holds one.
-export async function offersForProducts(
-  productIds: string[],
-  db: Pick<typeof prisma, "offerProduct"> = prisma,
-) {
-  const unique = [...new Set(productIds)];
-  const map = new Map<string, ProductOffer>();
-  if (unique.length === 0) {
-    return map;
+/** Category ids with all their sub-categories. */
+async function withDescendants(db: OfferDb, roots: string[]) {
+  if (roots.length === 0) {
+    return new Set<string>();
   }
-
-  const rows = await db.offerProduct.findMany({
-    where: { productId: { in: unique }, offer: { active: true } },
-    select: {
-      productId: true,
-      offer: { select: { minQuantity: true, percent: true } },
-    },
+  const all = await db.category.findMany({
+    select: { id: true, parentId: true },
   });
-  for (const row of rows) {
-    const next = {
-      minQuantity: row.offer.minQuantity,
-      percent: row.offer.percent,
-    };
-    const current = map.get(row.productId);
-    if (!current || next.percent > current.percent) {
-      map.set(row.productId, next);
+  const children = new Map<string, string[]>();
+  for (const category of all) {
+    if (category.parentId) {
+      children.set(category.parentId, [
+        ...(children.get(category.parentId) ?? []),
+        category.id,
+      ]);
     }
   }
-  return map;
+  const found = new Set<string>();
+  const queue = [...roots];
+  while (queue.length > 0) {
+    const id = queue.pop()!;
+    if (!found.has(id)) {
+      found.add(id);
+      queue.push(...(children.get(id) ?? []));
+    }
+  }
+  return found;
+}
+
+/**
+ * Active campaigns as engine rules. Pass the transaction client when called
+ * inside a transaction, otherwise the query waits for a second pool
+ * connection while the transaction holds one.
+ */
+export async function loadOfferRules(
+  db: OfferDb = prisma,
+  now = new Date(),
+): Promise<OfferRule[]> {
+  const rows = await db.offer.findMany({
+    where: {
+      active: true,
+      OR: [{ startsAt: null }, { startsAt: { lte: now } }],
+      AND: [{ OR: [{ endsAt: null }, { endsAt: { gt: now } }] }],
+    },
+    orderBy: { createdAt: "asc" },
+    select: {
+      id: true,
+      name: true,
+      kind: true,
+      scope: true,
+      minQuantity: true,
+      rewardQuantity: true,
+      percent: true,
+      amount: true,
+      minSubtotal: true,
+      maxApplications: true,
+      combinesWithCoupon: true,
+      startsAt: true,
+      endsAt: true,
+      products: { select: { productId: true } },
+      categories: { select: { categoryId: true } },
+    },
+  });
+  const rules: OfferRule[] = [];
+  for (const row of rows) {
+    const categoryIds =
+      row.scope === "CATEGORIES"
+        ? await withDescendants(
+            db,
+            row.categories.map((item) => item.categoryId),
+          )
+        : null;
+    rules.push({
+      id: row.id,
+      name: row.name,
+      kind: row.kind,
+      productIds:
+        row.scope === "PRODUCTS"
+          ? new Set(row.products.map((item) => item.productId))
+          : row.scope === "CATEGORIES"
+            ? new Set<string>()
+            : null,
+      categoryIds,
+      minQuantity: row.minQuantity,
+      rewardQuantity: row.rewardQuantity,
+      percent: row.percent,
+      amountKurus: kurus(row.amount),
+      minSubtotalKurus: kurus(row.minSubtotal),
+      maxApplications: row.maxApplications,
+      combinesWithCoupon: row.combinesWithCoupon,
+      startsAt: row.startsAt,
+      endsAt: row.endsAt,
+    });
+  }
+  return rules;
+}
+
+/** Labels of the campaigns a product takes part in. */
+export async function offerLabelsForProduct(product: {
+  id: string;
+  categoryId: string;
+}) {
+  const rules = await loadOfferRules();
+  return rules
+    .filter(
+      (rule) =>
+        ruleProblem(rule) === null &&
+        ruleCovers(rule, product.id, product.categoryId),
+    )
+    .map((rule) => offerLabel(rule));
 }
 
 export async function recentBuyers(productId: string) {

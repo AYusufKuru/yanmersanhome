@@ -1,6 +1,22 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { formatSize, publicName } from "./format";
+import {
+  capitalizeFirst,
+  formatPersonName,
+  formatSize,
+  publicName,
+} from "./format";
+
+test("capitalizeFirst raises only the first letter, Turkish-aware", () => {
+  assert.equal(capitalizeFirst("  iğde sok. no 5 "), "İğde sok. no 5");
+  assert.equal(capitalizeFirst("ABC Plaza"), "ABC Plaza");
+  assert.equal(capitalizeFirst(""), "");
+});
+
+test("formatPersonName capitalises every word, Turkish-aware", () => {
+  assert.equal(formatPersonName("ayşe nur İNCE"), "Ayşe Nur İnce");
+  assert.equal(formatPersonName("iş yeri"), "İş Yeri");
+});
 
 test("public name keeps the first name and the last initial", () => {
   assert.equal(publicName("deneme müşteri"), "Deneme M.");

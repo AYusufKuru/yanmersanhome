@@ -11,6 +11,7 @@ export type Customer = Omit<SessionUser, "role">;
 const addressCap = 10;
 
 export type SavedAddressInput = {
+  label?: string;
   fullName: string;
   phone: string;
   city: string;
@@ -77,6 +78,7 @@ export async function rememberAddress(
   await prisma.address.create({
     data: {
       userId,
+      label: input.label || null,
       fullName: input.fullName,
       phone: input.phone,
       city: input.city,

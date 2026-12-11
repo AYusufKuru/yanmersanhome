@@ -98,6 +98,13 @@ export const passwordChangeSchema = z
   });
 
 export const addressSchema = z.object({
+  // Optional name the customer gives the address, e.g. "Ev" or "İş".
+  label: z
+    .string()
+    .trim()
+    .max(40, { error: "Adres adı en fazla 40 karakter olabilir." })
+    .optional()
+    .default(""),
   fullName: z
     .string()
     .trim()

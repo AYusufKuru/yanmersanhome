@@ -24,7 +24,9 @@ export type CartView = {
   count: number;
   couponCode: string | null;
   couponMessage: string | null;
-  offerNote: string | null;
+  /** Campaigns that apply, each with its saving. */
+  offers: { label: string; amount: number }[];
+  couponDiscount: number;
   /** Shipping fee from settings, before any free-shipping rule. */
   shippingRate: number;
   /** Order total (after discounts) from which shipping is free. */
@@ -40,7 +42,8 @@ export const emptyCart: CartView = {
   count: 0,
   couponCode: null,
   couponMessage: null,
-  offerNote: null,
+  offers: [],
+  couponDiscount: 0,
   shippingRate: 0,
   freeShippingLimit: null,
 };

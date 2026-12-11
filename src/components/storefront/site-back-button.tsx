@@ -29,7 +29,13 @@ export function SiteBackButton() {
 
   // Product pages render their own; the home page has nowhere to go back
   // to (the button would only sit on the hero).
-  if (pathname === "/" || pathname.startsWith("/urun/")) {
+  // The order result has no way back: it would only lead to an emptied
+  // checkout.
+  if (
+    pathname === "/" ||
+    pathname.startsWith("/urun/") ||
+    /^\/siparis\/[^/]+\/odeme$/.test(pathname)
+  ) {
     return null;
   }
   // A direct child of the store surface. At the top it sits above the

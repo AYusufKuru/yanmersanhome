@@ -12,6 +12,7 @@ import {
   ReceiptIcon,
   TagIcon,
   TicketIcon,
+  TruckIcon,
 } from "@/components/admin/admin-icons";
 
 export type AdminNavCounts = {
@@ -73,6 +74,16 @@ function groups(
       items: [
         { href: "/admin/teklifler", label: "Teklifler", icon: <OfferIcon /> },
         { href: "/admin/kuponlar", label: "Kuponlar", icon: <TicketIcon /> },
+      ],
+    },
+    {
+      label: "Mağaza",
+      items: [
+        {
+          href: "/admin/ayarlar",
+          label: "Kargo ayarları",
+          icon: <TruckIcon />,
+        },
       ],
     },
   ];

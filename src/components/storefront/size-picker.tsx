@@ -21,7 +21,7 @@ export function SizePicker({
   stock,
   price,
   compare,
-  offerLabel,
+  offerLabels,
   defaultWidth,
   defaultHeight,
   areaIncrease,
@@ -33,7 +33,8 @@ export function SizePicker({
   stock: number;
   price: number;
   compare: number | null;
-  offerLabel: string | null;
+  /** Campaigns this product is part of. */
+  offerLabels: string[];
   defaultWidth: number;
   defaultHeight: number;
   areaIncrease: number;
@@ -230,10 +231,30 @@ export function SizePicker({
           Kargoya verildikten sonra genellikle 3–10 iş gününde teslim edilir.
         </p>
       ) : null}
-      {offerLabel ? (
-        <p className="mt-3 inline-flex rounded-full bg-cream px-3 py-1.5 text-sm text-espresso">
-          {offerLabel}
-        </p>
+      {offerLabels.length > 0 ? (
+        <ul className="mt-3 flex flex-wrap gap-2" aria-label="Kampanyalar">
+          {offerLabels.map((label) => (
+            <li
+              key={label}
+              className="inline-flex items-center gap-1.5 rounded-full bg-cream px-3 py-1.5 text-sm text-espresso"
+            >
+              <svg
+                viewBox="0 0 24 24"
+                aria-hidden="true"
+                className="h-4 w-4 text-coffee"
+              >
+                <path
+                  d="M4 12.5V5a1 1 0 0 1 1-1h7.5l7.5 7.5-8.5 8.5L4 12.5Zm4.5-4a1.2 1.2 0 1 0 0 .1"
+                  fill="none"
+                  stroke="currentColor"
+                  strokeWidth="1.7"
+                  strokeLinejoin="round"
+                />
+              </svg>
+              {label}
+            </li>
+          ))}
+        </ul>
       ) : null}
       {customReady ? (
         <fieldset className="mt-2.5 rounded-xl border border-[#eadfd3] bg-white px-2.5 py-2 lg:mt-4 lg:rounded-2xl lg:px-4 lg:py-3">

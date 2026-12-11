@@ -5,7 +5,7 @@ import { OrderReceipt } from "@/components/storefront/order-receipt";
 import { requireCustomer } from "@/lib/account";
 import { prisma } from "@/lib/db";
 import { orderLead, orderReceiptSelect, presentOrder } from "@/lib/order-view";
-import { activeProvider } from "@/lib/payments/providers";
+import { activeProvider, localPreview } from "@/lib/payments/providers";
 
 export const metadata: Metadata = { title: "Sipariş" };
 export const instant = false;
@@ -28,8 +28,10 @@ export default async function MemberOrderPage({
   }
 
   // A pending mock order is only payable as a test while mock is active.
+  // Local preview reads as the live store.
   const testPayment =
     order.payment?.provider === "mock" &&
+    !localPreview() &&
     (order.status !== "PENDING" || activeProvider() === "mock");
   const lead = orderLead(
     order.status,

@@ -101,8 +101,6 @@ export const productSchema = z
     categoryId: z.string().trim().min(1, { error: "Kategori seçin." }),
     seoTitle: z.string().trim().max(160),
     seoDescription: z.string().trim().max(300),
-    imageAlt: z.string().trim().max(200),
-    imagePath: z.string().trim(),
   })
   .refine(
     (value) => (value.defaultWidth === 0) === (value.defaultHeight === 0),

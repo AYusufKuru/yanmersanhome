@@ -2,6 +2,7 @@
 
 import { unstable_rethrow } from "next/navigation";
 import { revalidatePath } from "next/cache";
+import { after } from "next/server";
 import { redirect } from "next/navigation";
 import {
   addressSchema,
@@ -31,6 +32,7 @@ import { accountCookieName } from "@/lib/account-cookie";
 import { rateLimitMessage, visitorOverLimit } from "@/lib/rate-limit";
 import { prisma } from "@/lib/db";
 import { mailConfigured, sendMail } from "@/lib/mail";
+import { sendPasswordChangedMail, sendWelcomeMail } from "@/lib/notify-mail";
 import {
   createPasswordReset,
   findPasswordReset,
@@ -98,6 +100,7 @@ export async function registerCustomer(
       select: { id: true },
     });
     await createAccountSession(user.id);
+    after(() => sendWelcomeMail(user.id));
   } catch (error) {
     unstable_rethrow(error);
     if (isUniqueConflict(error)) {
@@ -228,11 +231,15 @@ export async function requestPasswordReset(
       to: email,
       subject: "Yanmersanhome şifre yenileme",
       text: [
+        "Merhaba,",
+        "",
         "Şifrenizi yenilemek için bu bağlantıyı açın. Bağlantı 1 saat geçerlidir.",
         "",
         link,
         "",
-        "Bu isteği siz yapmadıysanız mektubu yok sayın.",
+        "Bu isteği siz yapmadıysanız bu e-postayı yok sayabilirsiniz; şifreniz değişmez.",
+        "",
+        "Yanmersanhome",
       ].join("\n"),
     });
     if (!sent.sent) {
@@ -277,6 +284,7 @@ export async function resetPassword(
       prisma.passwordReset.deleteMany({ where: { userId: reset.userId } }),
       prisma.session.deleteMany({ where: { userId: reset.userId } }),
     ]);
+    after(() => sendPasswordChangedMail(reset.userId));
   } catch (error) {
     unstable_rethrow(error);
     console.error("Şifre sıfırlanamadı.");
@@ -318,6 +326,7 @@ export async function changePassword(
   });
   // A session someone else may hold must not outlive the old password.
   await endOtherSessions(customer.id, accountCookieName);
+  after(() => sendPasswordChangedMail(customer.id));
   return { saved: true };
 }
 
@@ -327,6 +336,7 @@ export async function createAddress(
 ): Promise<AccountState> {
   const customer = await requireCustomer();
   const parsed = addressSchema.safeParse({
+    label: formData.get("label") ?? "",
     fullName: formData.get("fullName"),
     phone: formData.get("phone"),
     city: formData.get("city"),
@@ -343,7 +353,11 @@ export async function createAddress(
     // Editing: only the signed-in customer's own address can change.
     const changed = await prisma.address.updateMany({
       where: { id, userId: customer.id },
-      data: { ...parsed.data, postalCode: parsed.data.postalCode || null },
+      data: {
+        ...parsed.data,
+        label: parsed.data.label || null,
+        postalCode: parsed.data.postalCode || null,
+      },
     });
     if (changed.count !== 1) {
       return { error: "Adres bulunamadı." };

@@ -4,11 +4,15 @@ import { notFound } from "next/navigation";
 import type { OrderStatus } from "@/generated/prisma/client";
 import { OrderStatusForm, ShipmentForm } from "@/components/admin/order-forms";
 import {
+  DeleteOrder,
+  OrderDetailsEditor,
+} from "@/components/admin/order-details-form";
+import {
   OrderStatusBadge,
   PageHeader,
   Panel,
 } from "@/components/admin/admin-ui";
-import { canSetStatus } from "@/lib/admin/order-flow";
+import { canSetStatus, deleteBlocker } from "@/lib/admin/order-flow";
 import { orderStatuses } from "@/lib/admin/order-schema";
 import { requireAdmin } from "@/lib/auth";
 import { prisma } from "@/lib/db";
@@ -58,8 +62,16 @@ export default async function AdminOrderPage({ params }: AdminOrderPageProps) {
       shippingFee: true,
       total: true,
       couponCode: true,
+      offerSummary: true,
       createdAt: true,
-      payment: { select: { status: true, provider: true } },
+      payment: {
+        select: {
+          status: true,
+          provider: true,
+          providerRef: true,
+          updatedAt: true,
+        },
+      },
       shipment: { select: { carrier: true, trackingNumber: true } },
       items: {
         select: {
@@ -85,6 +97,11 @@ export default async function AdminOrderPage({ params }: AdminOrderPageProps) {
     canSetStatus(order.status, status as OrderStatus),
   );
   const closed = order.status === "CANCELLED" || order.status === "REFUNDED";
+  const blocker = deleteBlocker({
+    status: order.status,
+    payment: order.payment,
+    history: order.events.map((event) => event.status),
+  });
 
   const rows: [string, string][] = [
     ["Ara toplam", money(order.subtotal)],
@@ -107,6 +124,31 @@ export default async function AdminOrderPage({ params }: AdminOrderPageProps) {
             ? paymentStatusLabel(order.payment.status, order.payment.provider)
             : "Ödeme kaydı yok"
         }`}
+        actions={
+          <OrderDetailsEditor
+            order={{
+              id: order.id,
+              fullName: order.fullName,
+              phone: order.phone,
+              email: order.email,
+              city: order.city,
+              district: order.district,
+              addressLine: order.addressLine,
+              postalCode: order.postalCode,
+              note: order.note,
+              giftNote: order.giftNote,
+              billingName: order.billingName,
+              billingCity: order.billingCity,
+              billingDistrict: order.billingDistrict,
+              billingAddressLine: order.billingAddressLine,
+              billingPostalCode: order.billingPostalCode,
+              invoiceType: order.invoiceType,
+              companyName: order.companyName,
+              taxNumber: order.taxNumber,
+              taxOffice: order.taxOffice,
+            }}
+          />
+        }
       />
 
       <div className="grid gap-4 lg:grid-cols-[minmax(0,1fr)_20rem]">
@@ -141,6 +183,12 @@ export default async function AdminOrderPage({ params }: AdminOrderPageProps) {
                   <dd className="tabular-nums">{value}</dd>
                 </div>
               ))}
+              {order.offerSummary ? (
+                <div className="flex justify-between gap-4">
+                  <dt className="text-muted">Kampanya</dt>
+                  <dd className="text-right">{order.offerSummary}</dd>
+                </div>
+              ) : null}
               {order.couponCode ? (
                 <div className="flex justify-between gap-4">
                   <dt className="text-muted">Kupon</dt>
@@ -276,6 +324,13 @@ export default async function AdminOrderPage({ params }: AdminOrderPageProps) {
                 />
               </>
             )}
+          </Panel>
+          <Panel title="Siparişi sil">
+            <DeleteOrder
+              id={order.id}
+              number={order.number}
+              blocker={blocker}
+            />
           </Panel>
         </aside>
       </div>

@@ -19,7 +19,8 @@ export default async function NewProductPage() {
     <section className="mx-auto w-full max-w-6xl px-4 py-6 sm:py-8 sm:px-6">
       <PageHeader
         back={{ href: "/admin/urunler", label: "Ürünler" }}
-        title={"Yeni ürün"}
+        title="Yeni ürün"
+        description="Bilgileri doldurun, görselleri ekleyip mağazadaki sırasını ayarlayın."
       />
       <ProductForm
         action={createProduct}

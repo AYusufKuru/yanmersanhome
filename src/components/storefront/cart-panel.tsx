@@ -9,6 +9,7 @@ import {
   submitCoupon,
   updateCartQuantity,
 } from "@/app/(store)/sepet/actions";
+import { DiscountRows } from "@/components/storefront/discount-rows";
 import { WishlistButton } from "@/components/storefront/wishlist-button";
 import {
   freeShippingProgress,
@@ -252,19 +253,7 @@ function Summary({ cart, idPrefix }: { cart: CartView; idPrefix: string }) {
           <dt className="text-muted">Ara toplam</dt>
           <dd className="text-espresso">{formatPrice(cart.subtotal)}</dd>
         </div>
-        {cart.discount > 0 || cart.offerNote ? (
-          <div className="flex justify-between gap-4">
-            <dt className="text-muted">İndirim</dt>
-            <dd className="text-right text-espresso">
-              {formatPrice(cart.discount)}
-              {cart.offerNote ? (
-                <span className="mt-1 block text-xs text-coffee">
-                  {cart.offerNote}
-                </span>
-              ) : null}
-            </dd>
-          </div>
-        ) : null}
+        <DiscountRows cart={cart} />
         <div className="flex justify-between gap-4">
           <dt className="text-muted">Kargo</dt>
           <dd className="text-espresso">

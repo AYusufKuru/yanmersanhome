@@ -6,8 +6,26 @@ import {
   type QuoteInput,
   type QuoteLine,
 } from "./quote";
+import type { OfferRule } from "./offer-rules";
 
 const now = new Date("2026-11-13T12:00:00Z");
+
+const halfOff: OfferRule = {
+  id: "o1",
+  name: "",
+  kind: "QUANTITY_PERCENT",
+  productIds: new Set(["p1"]),
+  categoryIds: null,
+  minQuantity: 2,
+  rewardQuantity: 1,
+  percent: 50,
+  amountKurus: null,
+  minSubtotalKurus: null,
+  maxApplications: null,
+  combinesWithCoupon: true,
+  startsAt: null,
+  endsAt: null,
+};
 
 function line(overrides: Partial<QuoteLine> = {}): QuoteLine {
   return {
@@ -113,9 +131,11 @@ describe("sepet hesabı", () => {
           unitKurus: 10_000,
           quantity: 2,
           stock: 4,
-          offer: { minQuantity: 2, percent: 50 },
+          productId: "p1",
+          categoryId: "c1",
         }),
       ],
+      offers: [halfOff],
       shippingFeeKurus: 0,
       freeShippingLimitKurus: null,
     });
@@ -129,9 +149,11 @@ describe("sepet hesabı", () => {
       lines: [
         line({
           quantity: 1,
-          offer: { minQuantity: 2, percent: 50 },
+          productId: "p1",
+          categoryId: "c1",
         }),
       ],
+      offers: [halfOff],
       shippingFeeKurus: 0,
       freeShippingLimitKurus: null,
     });
@@ -146,10 +168,12 @@ describe("sepet hesabı", () => {
           unitKurus: 10_000,
           quantity: 2,
           stock: 4,
-          offer: { minQuantity: 2, percent: 50 },
+          productId: "p1",
+          categoryId: "c1",
         }),
       ],
       coupon: coupon({ amount: 10 }),
+      offers: [halfOff],
       shippingFeeKurus: 0,
       freeShippingLimitKurus: null,
     });
@@ -157,6 +181,27 @@ describe("sepet hesabı", () => {
     assert.equal(result.couponDiscountKurus, 1_000);
     assert.equal(result.discountKurus, 11_000);
     assert.equal(result.totalKurus, 9_000);
+  });
+
+  it("kuponla birleşmeyen kampanyanın ürünlerine kupon uygulanmaz", () => {
+    const result = price({
+      lines: [
+        line({
+          unitKurus: 10_000,
+          quantity: 2,
+          productId: "p1",
+          categoryId: "c1",
+        }),
+        line({ unitKurus: 5_000, productId: "p2", categoryId: "c1" }),
+      ],
+      coupon: coupon({ amount: 10 }),
+      offers: [{ ...halfOff, combinesWithCoupon: false }],
+      shippingFeeKurus: 0,
+      freeShippingLimitKurus: null,
+    });
+    assert.equal(result.offerDiscountKurus, 10_000);
+    assert.equal(result.couponDiscountKurus, 500);
+    assert.equal(result.appliedOffers.length, 1);
   });
 
   it("limitin altında kargo ücretini ekler", () => {

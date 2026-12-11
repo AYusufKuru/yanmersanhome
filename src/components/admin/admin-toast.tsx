@@ -27,6 +27,12 @@ const notices: Record<string, string> = {
   "kategori-eklendi": "Kategori eklendi.",
   "kategori-guncellendi": "Değişiklikler kaydedildi.",
   "kategori-silindi": "Kategori silindi.",
+  "siparis-silindi": "Sipariş silindi.",
+  "teklif-eklendi": "Kampanya oluşturuldu.",
+  "teklif-guncellendi": "Kampanya güncellendi.",
+  "teklif-acildi": "Kampanya yayında.",
+  "teklif-durduruldu": "Kampanya durduruldu.",
+  "teklif-silindi": "Kampanya silindi.",
 };
 
 const ToastContext = createContext<(message: string, tone?: ToastTone) => void>(
@@ -102,7 +108,9 @@ function NoticeFromQuery() {
     next.delete("bildirim");
     next.delete("iz");
     const query = next.toString();
-    router.replace(query ? `${pathname}?${query}` : pathname, { scroll: false });
+    router.replace(query ? `${pathname}?${query}` : pathname, {
+      scroll: false,
+    });
   }, [notify, params, pathname, router]);
 
   return null;

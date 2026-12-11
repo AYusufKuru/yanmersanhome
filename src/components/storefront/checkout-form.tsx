@@ -7,7 +7,7 @@ import {
   invalidClass,
   useFieldErrors,
 } from "@/components/storefront/use-field-errors";
-import { provinces } from "@/lib/provinces";
+import { CityDistrictFields } from "@/components/storefront/city-select";
 
 const inputClass = `mt-1.5 h-11 w-full rounded-xl border border-line bg-card px-3.5 text-base text-espresso outline-none focus:border-coffee ${invalidClass}`;
 const areaClass = `mt-1.5 w-full rounded-xl border border-line bg-card px-3.5 py-2.5 text-base text-espresso outline-none focus:border-coffee ${invalidClass}`;
@@ -54,7 +54,9 @@ export function CheckoutForm({
       // hold the echoed personal details.
       const next = await submitOrder({}, formData);
       if (next.redirectTo) {
-        window.location.assign(next.redirectTo);
+        // replace: the emptied checkout must not stay in the history, so the
+        // browser back button cannot lead to it from the order result.
+        window.location.replace(next.redirectTo);
       }
       return next;
     },
@@ -107,11 +109,6 @@ export function CheckoutForm({
       className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_22rem] lg:items-start"
     >
       <input type="hidden" name="addressPick" value={String(pick)} />
-      <datalist id="checkout-iller">
-        {provinces.map((province) => (
-          <option key={province} value={province} />
-        ))}
-      </datalist>
       <div className="grid gap-6 rounded-2xl border border-line bg-card p-5 sm:p-7">
         <section className="grid gap-4">
           <h2 className={sectionTitle}>İletişim</h2>
@@ -186,35 +183,16 @@ export function CheckoutForm({
           ) : null}
           <div key={chosen?.id ?? "yeni"} className="grid gap-4">
             <div className="grid grid-cols-2 gap-4 sm:grid-cols-3">
-              <label className={labelClass}>
-                Şehir
-                {error("city")}
-                <input
-                  {...field("city")}
-                  minLength={2}
-                  maxLength={40}
-                  name="city"
-                  list="checkout-iller"
-                  required
-                  autoComplete="address-level1"
-                  defaultValue={values?.city ?? ""}
-                  className={inputClass}
-                />
-              </label>
-              <label className={labelClass}>
-                İlçe
-                {error("district")}
-                <input
-                  {...field("district")}
-                  minLength={2}
-                  maxLength={40}
-                  name="district"
-                  required
-                  autoComplete="address-level2"
-                  defaultValue={values?.district ?? ""}
-                  className={inputClass}
-                />
-              </label>
+              <CityDistrictFields
+                labelClass={labelClass}
+                inputClass={inputClass}
+                cityName="city"
+                districtName="district"
+                cityDefault={values?.city ?? ""}
+                districtDefault={values?.district ?? ""}
+                field={field}
+                error={error}
+              />
               <label className={`${labelClass} col-span-2 sm:col-span-1`}>
                 Posta kodu <span className="text-muted">(isteğe bağlı)</span>
                 {error("postalCode")}
@@ -361,35 +339,16 @@ export function CheckoutForm({
                 />
               </label>
               <div className="grid grid-cols-2 gap-4 sm:grid-cols-3">
-                <label className={labelClass}>
-                  Şehir
-                  {error("billingCity")}
-                  <input
-                    {...field("billingCity")}
-                    minLength={2}
-                    maxLength={40}
-                    name="billingCity"
-                    list="checkout-iller"
-                    required
-                    autoComplete="billing address-level1"
-                    defaultValue={echo?.billingCity ?? ""}
-                    className={inputClass}
-                  />
-                </label>
-                <label className={labelClass}>
-                  İlçe
-                  {error("billingDistrict")}
-                  <input
-                    {...field("billingDistrict")}
-                    minLength={2}
-                    maxLength={40}
-                    name="billingDistrict"
-                    required
-                    autoComplete="billing address-level2"
-                    defaultValue={echo?.billingDistrict ?? ""}
-                    className={inputClass}
-                  />
-                </label>
+                <CityDistrictFields
+                  labelClass={labelClass}
+                  inputClass={inputClass}
+                  cityName="billingCity"
+                  districtName="billingDistrict"
+                  cityDefault={echo?.billingCity ?? ""}
+                  districtDefault={echo?.billingDistrict ?? ""}
+                  field={field}
+                  error={error}
+                />
                 <label className={`${labelClass} col-span-2 sm:col-span-1`}>
                   Posta kodu <span className="text-muted">(isteğe bağlı)</span>
                   {error("billingPostalCode")}

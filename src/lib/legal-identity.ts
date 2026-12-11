@@ -2,7 +2,7 @@ import { cache } from "react";
 import "server-only";
 import { prisma } from "@/lib/db";
 import { formatPrice } from "@/lib/format";
-import { activeProvider } from "@/lib/payments/providers";
+import { activeProvider, localPreview } from "@/lib/payments/providers";
 import { seller } from "@/lib/seller";
 
 function filled(value: string | null | undefined) {
@@ -67,7 +67,7 @@ export function shippingSentence(profile: SellerProfile) {
 /** How payment is taken, stated truthfully for the active provider. */
 export function paymentSentence() {
   const provider = activeProvider();
-  if (provider === "mock") {
+  if (provider === "mock" && !localPreview()) {
     return "Kartla ödeme, iyzico ödeme altyapısı üzerinden alınacaktır. Site şu an test modundadır: test siparişlerinde kart bilgisi istenmez, para çekilmez ve satış kurulmuş sayılmaz.";
   }
   const name = provider === "paytr" ? "PayTR" : "iyzico";

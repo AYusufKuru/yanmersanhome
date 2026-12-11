@@ -1,10 +1,16 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
+import { after } from "next/server";
 import { unstable_rethrow } from "next/navigation";
 import { getCustomer } from "@/lib/account";
 import { getAdmin } from "@/lib/auth";
 import { prisma } from "@/lib/db";
+import {
+  notifyNewQuestion,
+  notifyQuestionAnswered,
+  notifyQuestionReply,
+} from "@/lib/notify-mail";
 import {
   answerSchema,
   questionSchema,
@@ -198,13 +204,15 @@ export async function askQuestion(
       return { error: "Bu ürüne en fazla 20 soru yazabilirsiniz." };
     }
 
-    await prisma.productQuestion.create({
+    const question = await prisma.productQuestion.create({
       data: {
         productId: product.id,
         userId: customer.id,
         body: parsed.data.body,
       },
+      select: { id: true },
     });
+    after(() => notifyNewQuestion(question.id));
     refreshProduct(product.slug, product.category.slug);
   } catch (error) {
     unstable_rethrow(error);
@@ -347,6 +355,8 @@ export async function answerQuestion(
           body: parsed.data.body,
         },
       });
+      const answer = parsed.data.body;
+      after(() => notifyQuestionAnswered(question.id, answer));
     } else {
       const customer = await getCustomer();
       if (!customer || question.userId !== customer.id) {
@@ -380,6 +390,8 @@ export async function answerQuestion(
           body: parsed.data.body,
         },
       });
+      const reply = parsed.data.body;
+      after(() => notifyQuestionReply(question.id, reply));
     }
     refreshProduct(product.slug, product.category.slug);
   } catch (error) {

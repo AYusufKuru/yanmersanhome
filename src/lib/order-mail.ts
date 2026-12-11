@@ -2,13 +2,13 @@ import "server-only";
 
 import type { Prisma } from "@/generated/prisma/client";
 import { prisma } from "@/lib/db";
-import { formatPrice } from "@/lib/format";
+import { formatPersonName, formatPrice } from "@/lib/format";
 import { getSellerProfile } from "@/lib/legal-identity";
 import { mailConfigured, sendMail } from "@/lib/mail";
-import { activeProvider } from "@/lib/payments/providers";
+import { activeProvider, localPreview } from "@/lib/payments/providers";
 import { absoluteUrl } from "@/lib/site";
 
-type MailKind = "placed" | "paid" | "shipped";
+type MailKind = "paid" | "shipped" | "delivered" | "cancelled" | "refunded";
 
 function lira(value: { toString(): string }) {
   return formatPrice(Number(value.toString()));
@@ -59,26 +59,33 @@ function summary(order: MailOrder) {
   ];
 }
 
-function customerMail(kind: MailKind, order: MailOrder, brand: string) {
+function customerMail(
+  kind: MailKind,
+  order: MailOrder,
+  brand: string,
+  /** The store's own note on a status change, shown on the order page too. */
+  note?: string,
+) {
   const link = absoluteUrl(`/siparis/${order.lookupToken}`);
   const testNote =
-    activeProvider() === "mock"
+    activeProvider() === "mock" && !localPreview()
       ? [
           "",
           "Not: Mağaza şu an test ödemesiyle çalışıyor; kartınızdan para çekilmez.",
         ]
       : [];
-  if (kind === "placed") {
+  if (kind === "paid") {
+    // The one "order received" mail: an order counts once it is paid.
     return {
       subject: `${order.number} numaralı siparişiniz alındı`,
       text: [
-        `Merhaba ${order.fullName},`,
+        `Merhaba ${formatPersonName(order.fullName)},`,
         "",
-        `${order.number} numaralı siparişinizi aldık. Ödeme tamamlanınca hazırlamaya başlayacağız.`,
+        `${order.number} numaralı siparişinizi aldık ve ödemeniz onaylandı. Siparişinizi hazırlamaya başlıyoruz.`,
         "",
         ...summary(order),
         "",
-        `Siparişinizi ve ödeme adımını buradan izleyebilirsiniz: ${link}`,
+        `Sipariş durumu: ${link}`,
         `Ön bilgilendirme ve mesafeli satış sözleşmesi: ${absoluteUrl("/mesafeli-satis")}`,
         `Teslimat ve iade koşulları: ${absoluteUrl("/teslimat-iade")}`,
         ...testNote,
@@ -87,15 +94,49 @@ function customerMail(kind: MailKind, order: MailOrder, brand: string) {
       ].join("\n"),
     };
   }
-  if (kind === "paid") {
+  const noteLines = note ? ["", `Not: ${note}`] : [];
+  if (kind === "delivered") {
     return {
-      subject: `${order.number} numaralı siparişinizin ödemesi alındı`,
+      subject: `${order.number} numaralı siparişiniz teslim edildi`,
       text: [
-        `Merhaba ${order.fullName},`,
+        `Merhaba ${formatPersonName(order.fullName)},`,
         "",
-        `${order.number} numaralı siparişinizin ödemesi kaydedildi. Siparişinizi hazırlamaya başlıyoruz.`,
+        `${order.number} numaralı siparişiniz teslim edildi. Bizi tercih ettiğiniz için teşekkür ederiz.`,
+        ...noteLines,
+        "",
+        `Sipariş durumu: ${link}`,
+        `İade ve cayma hakkı: ${absoluteUrl("/teslimat-iade")}`,
+        "",
+        brand,
+      ].join("\n"),
+    };
+  }
+  if (kind === "cancelled") {
+    return {
+      subject: `${order.number} numaralı siparişiniz iptal edildi`,
+      text: [
+        `Merhaba ${formatPersonName(order.fullName)},`,
+        "",
+        `${order.number} numaralı siparişiniz iptal edildi. Ödeme alınmışsa tutar kartınıza iade edilir.`,
+        ...noteLines,
         "",
         ...summary(order),
+        "",
+        `Sipariş durumu: ${link}`,
+        ...testNote,
+        "",
+        brand,
+      ].join("\n"),
+    };
+  }
+  if (kind === "refunded") {
+    return {
+      subject: `${order.number} numaralı siparişinizin iadesi yapıldı`,
+      text: [
+        `Merhaba ${formatPersonName(order.fullName)},`,
+        "",
+        `${order.number} numaralı siparişinizin iadesi yapıldı (${lira(order.total)}). Tutarın kartınıza yansıma süresi bankanıza bağlıdır.`,
+        ...noteLines,
         "",
         `Sipariş durumu: ${link}`,
         ...testNote,
@@ -107,7 +148,7 @@ function customerMail(kind: MailKind, order: MailOrder, brand: string) {
   return {
     subject: `${order.number} numaralı siparişiniz kargoya verildi`,
     text: [
-      `Merhaba ${order.fullName},`,
+      `Merhaba ${formatPersonName(order.fullName)},`,
       "",
       `${order.number} numaralı siparişiniz kargoya verildi.`,
       order.shipment
@@ -123,12 +164,13 @@ function customerMail(kind: MailKind, order: MailOrder, brand: string) {
 }
 
 /**
- * Mails the buyer about an order step and, for new and paid orders, tells the
+ * Mails the buyer about an order step and, for paid (new) orders, tells the
  * store. Never throws: a mail problem must not undo the order change.
  */
 export async function sendOrderMail(
   where: Prisma.OrderWhereUniqueInput,
   kind: MailKind,
+  note?: string,
 ) {
   if (!mailConfigured()) {
     return;
@@ -141,21 +183,16 @@ export async function sendOrderMail(
     if (!order) {
       return;
     }
-    const mail = customerMail(kind, order, profile.brand);
+    const mail = customerMail(kind, order, profile.brand, note);
     await sendMail({ to: order.email, ...mail }).catch(() => {
       console.error("Sipariş e-postası gönderilemedi.");
     });
-    if (kind !== "shipped") {
+    if (kind === "paid") {
       await sendMail({
         to: profile.email,
-        subject:
-          kind === "placed"
-            ? `Yeni sipariş: ${order.number}`
-            : `Ödeme alındı: ${order.number}`,
+        subject: `Yeni sipariş: ${order.number}`,
         text: [
-          kind === "placed"
-            ? `${order.number} numaralı yeni sipariş geldi (ödeme bekliyor).`
-            : `${order.number} numaralı siparişin ödemesi alındı; hazırlanabilir.`,
+          `${order.number} numaralı yeni sipariş geldi, ödemesi alındı; hazırlanabilir.`,
           `${order.district} / ${order.city}`,
           "",
           ...summary(order),

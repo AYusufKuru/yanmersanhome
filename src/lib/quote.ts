@@ -1,9 +1,17 @@
+import {
+  applyOffers,
+  type AppliedOffer,
+  type OfferRule,
+} from "@/lib/offer-rules";
+
 export type QuoteLine = {
   unitKurus: number;
   quantity: number;
   stock: number;
   active: boolean;
-  offer?: { minQuantity: number; percent: number } | null;
+  /** Needed to match campaigns; lines without it get no campaign. */
+  productId?: string;
+  categoryId?: string;
 };
 
 export type QuoteCoupon = {
@@ -23,6 +31,8 @@ export type QuoteCoupon = {
 export type QuoteInput = {
   lines: QuoteLine[];
   coupon: QuoteCoupon | null;
+  /** Active campaigns (lib/offer-rules.ts). */
+  offers?: OfferRule[];
   shippingFeeKurus: number;
   freeShippingLimitKurus: number | null;
   now: Date;
@@ -40,30 +50,14 @@ export type QuoteResult = {
   lines: PricedLine[];
   subtotalKurus: number;
   offerDiscountKurus: number;
+  /** Campaigns that discounted this cart, biggest saving first. */
+  appliedOffers: AppliedOffer[];
   couponDiscountKurus: number;
   discountKurus: number;
   shippingKurus: number;
   totalKurus: number;
   couponMessage: string | null;
 };
-
-function lineOfferDiscount(line: QuoteLine, quantity: number, lineKurus: number) {
-  const offer = line.offer;
-  if (!offer || quantity < 1 || lineKurus <= 0) {
-    return 0;
-  }
-  const { minQuantity, percent } = offer;
-  if (!Number.isInteger(minQuantity) || minQuantity < 2 || minQuantity > 99) {
-    return 0;
-  }
-  if (!Number.isInteger(percent) || percent < 1 || percent > 90) {
-    return 0;
-  }
-  if (quantity < minQuantity) {
-    return 0;
-  }
-  return Math.min(lineKurus, Math.round((lineKurus * percent) / 100));
-}
 
 function clampQuantity(line: QuoteLine) {
   if (!line.active || line.stock <= 0 || line.unitKurus < 0) {
@@ -111,14 +105,25 @@ function couponMessage(coupon: QuoteCoupon, subtotalKurus: number, now: Date) {
 }
 
 export function quoteCart(input: QuoteInput): QuoteResult {
+  const quantities = input.lines.map(clampQuantity);
+  const offers = applyOffers(
+    input.lines.map((line, index) => ({
+      productId: line.productId ?? "",
+      categoryId: line.categoryId ?? "",
+      unitKurus: line.unitKurus,
+      quantity: line.productId ? quantities[index] : 0,
+    })),
+    input.offers ?? [],
+    input.now,
+  );
   const lines = input.lines.map((line, index) => {
-    const quantity = clampQuantity(line);
+    const quantity = quantities[index];
     const lineKurus = quantity * line.unitKurus;
     return {
       index,
       quantity,
       lineKurus,
-      offerDiscountKurus: lineOfferDiscount(line, quantity, lineKurus),
+      offerDiscountKurus: Math.min(offers.lineDiscounts[index] ?? 0, lineKurus),
       available: quantity > 0,
     };
   });
@@ -134,20 +139,27 @@ export function quoteCart(input: QuoteInput): QuoteResult {
     ),
   );
   const afterOffer = subtotalKurus - offerDiscountKurus;
+  // Items in campaigns that exclude coupons are not discounted again.
+  const couponBase = Math.max(afterOffer - offers.couponExcludedKurus, 0);
 
   let couponDiscountKurus = 0;
   let message: string | null = null;
   if (input.coupon) {
-    message = couponMessage(input.coupon, afterOffer, input.now);
-    if (!message && afterOffer > 0) {
+    message =
+      couponBase === 0 && afterOffer > 0
+        ? "Bu kupon kampanyalı ürünlerle birlikte kullanılamaz."
+        : couponMessage(input.coupon, couponBase, input.now);
+    if (!message && couponBase > 0) {
       if (input.coupon.type === "PERCENT") {
-        couponDiscountKurus = Math.round((afterOffer * input.coupon.amount) / 100);
+        couponDiscountKurus = Math.round(
+          (couponBase * input.coupon.amount) / 100,
+        );
       } else {
-        couponDiscountKurus = Math.min(input.coupon.amount, afterOffer);
+        couponDiscountKurus = Math.min(input.coupon.amount, couponBase);
       }
       couponDiscountKurus = Math.min(
         Math.max(couponDiscountKurus, 0),
-        afterOffer,
+        couponBase,
       );
     }
   }
@@ -168,6 +180,7 @@ export function quoteCart(input: QuoteInput): QuoteResult {
     lines,
     subtotalKurus,
     offerDiscountKurus,
+    appliedOffers: offers.applied,
     couponDiscountKurus,
     discountKurus,
     shippingKurus,

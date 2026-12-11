@@ -14,6 +14,21 @@ export function activeProvider(): PaymentProviderName {
   return process.env.NODE_ENV === "production" ? "iyzico" : "mock";
 }
 
+/**
+ * Local development with the test provider: every page reads exactly as the
+ * live (iyzico) store, and checkout records a test payment instead of
+ * opening iyzico, so the buyer lands on the order result at once. Never on
+ * a production build, whatever PAYMENT_PROVIDER says.
+ */
+export function localPreview() {
+  return activeProvider() === "mock" && process.env.NODE_ENV !== "production";
+}
+
+/** Provider name buyer-facing wording is written for. */
+export function shownProvider(provider: string | null | undefined) {
+  return provider === "mock" && localPreview() ? "iyzico" : provider;
+}
+
 export function iyzicoCharge() {
   const hasKey = Boolean(
     process.env.IYZICO_API_KEY && process.env.IYZICO_SECRET_KEY,

@@ -8,9 +8,11 @@ import { redirect } from "next/navigation";
 import type { OrderStatus } from "@/generated/prisma/client";
 import {
   canSetStatus,
+  deleteBlocker,
   restoresStock,
   takesStock,
 } from "@/lib/admin/order-flow";
+import { checkoutIssue, checkoutSchema } from "@/lib/checkout-schema";
 import {
   orderIssue,
   orderStatusSchema,
@@ -21,7 +23,7 @@ import { prisma } from "@/lib/db";
 import { restoreOrderStock, takeOrderStock } from "@/lib/order-stock";
 import { orderStatusLabel } from "@/lib/order-status";
 
-export type OrderActionState = { error?: string };
+export type OrderActionState = { error?: string; saved?: number };
 
 async function changeStatus(id: string, status: OrderStatus, note: string) {
   const order = await prisma.order.findUnique({
@@ -81,6 +83,21 @@ async function changeStatus(id: string, status: OrderStatus, note: string) {
       };
     }
     throw error;
+  }
+
+  // Tell the buyer about the steps that change their order for them.
+  const mailKind =
+    status === order.status
+      ? null
+      : status === "DELIVERED"
+        ? "delivered"
+        : status === "CANCELLED"
+          ? "cancelled"
+          : status === "REFUNDED"
+            ? "refunded"
+            : null;
+  if (mailKind) {
+    after(() => sendOrderMail({ id }, mailKind, note || undefined));
   }
 
   revalidatePath("/admin/siparisler");
@@ -192,4 +209,183 @@ export async function saveShipment(
   revalidatePath("/admin/siparisler");
   revalidatePath("/", "layout");
   redirect(`/admin/siparisler/${parsed.data.id}`);
+}
+
+const detailLabels = {
+  fullName: "ad soyad",
+  phone: "telefon",
+  email: "e-posta",
+  city: "şehir",
+  district: "ilçe",
+  addressLine: "adres",
+  postalCode: "posta kodu",
+  note: "müşteri notu",
+  giftNote: "hediye notu",
+  billingName: "fatura adı",
+  billingCity: "fatura şehri",
+  billingDistrict: "fatura ilçesi",
+  billingAddressLine: "fatura adresi",
+  billingPostalCode: "fatura posta kodu",
+  invoiceType: "fatura türü",
+  companyName: "firma",
+  taxNumber: "vergi no",
+  taxOffice: "vergi dairesi",
+} as const;
+
+/**
+ * Fixes the buyer's contact, delivery and invoice details. Items, prices and
+ * totals are not editable: they are what the buyer agreed to and paid.
+ */
+export async function updateOrderDetails(
+  _state: OrderActionState,
+  formData: FormData,
+): Promise<OrderActionState> {
+  await requireAdmin();
+  const id = String(formData.get("id") ?? "");
+  const value = (name: string) => formData.get(name) ?? "";
+  // Same rules as the checkout form; the terms were accepted at checkout.
+  const parsed = checkoutSchema.safeParse({
+    fullName: value("fullName"),
+    phone: value("phone"),
+    email: value("email"),
+    city: value("city"),
+    district: value("district"),
+    addressLine: value("addressLine"),
+    postalCode: value("postalCode"),
+    note: value("note"),
+    giftNote: value("giftNote"),
+    billingSeparate: formData.get("billingSeparate") ? "on" : undefined,
+    billingName: value("billingName"),
+    billingCity: value("billingCity"),
+    billingDistrict: value("billingDistrict"),
+    billingAddressLine: value("billingAddressLine"),
+    billingPostalCode: value("billingPostalCode"),
+    invoiceType: value("invoiceType"),
+    companyName: value("companyName"),
+    taxNumber: value("taxNumber"),
+    taxOffice: value("taxOffice"),
+    acceptTerms: "on",
+  });
+  if (!parsed.success) {
+    return { error: checkoutIssue(parsed.error) };
+  }
+
+  const order = await prisma.order.findUnique({
+    where: { id },
+    select: {
+      status: true,
+      fullName: true,
+      phone: true,
+      email: true,
+      city: true,
+      district: true,
+      addressLine: true,
+      postalCode: true,
+      note: true,
+      giftNote: true,
+      billingName: true,
+      billingCity: true,
+      billingDistrict: true,
+      billingAddressLine: true,
+      billingPostalCode: true,
+      invoiceType: true,
+      companyName: true,
+      taxNumber: true,
+      taxOffice: true,
+    },
+  });
+  if (!order) {
+    return { error: "Sipariş bulunamadı." };
+  }
+
+  const d = parsed.data;
+  const company = d.invoiceType === "COMPANY";
+  const next = {
+    fullName: d.fullName,
+    phone: d.phone,
+    email: d.email,
+    city: d.city,
+    district: d.district,
+    addressLine: d.addressLine,
+    postalCode: d.postalCode || null,
+    note: d.note || null,
+    giftNote: d.giftNote || null,
+    billingName: d.billingSeparate ? d.billingName : null,
+    billingCity: d.billingSeparate ? d.billingCity : null,
+    billingDistrict: d.billingSeparate ? d.billingDistrict : null,
+    billingAddressLine: d.billingSeparate ? d.billingAddressLine : null,
+    billingPostalCode: d.billingSeparate ? d.billingPostalCode || null : null,
+    invoiceType: d.invoiceType,
+    companyName: company ? d.companyName : null,
+    taxNumber: company ? d.taxNumber : null,
+    taxOffice: company ? d.taxOffice : null,
+  };
+  const changed = (Object.keys(next) as (keyof typeof next)[]).filter(
+    (key) => (order[key] ?? null) !== next[key],
+  );
+  if (changed.length === 0) {
+    return { error: "Değişiklik yok." };
+  }
+
+  await prisma.$transaction([
+    prisma.order.update({ where: { id }, data: next }),
+    prisma.orderEvent.create({
+      data: {
+        orderId: id,
+        status: order.status,
+        note: `Sipariş bilgileri düzenlendi: ${changed
+          .map((key) => detailLabels[key])
+          .join(", ")}.`,
+      },
+    }),
+  ]);
+
+  revalidatePath("/admin/siparisler");
+  revalidatePath("/", "layout");
+  return { saved: Date.now() };
+}
+
+/** Deletes an order that never became a sale (see deleteBlocker). */
+export async function deleteOrder(
+  _state: OrderActionState,
+  formData: FormData,
+): Promise<OrderActionState> {
+  await requireAdmin();
+  const id = String(formData.get("id") ?? "");
+
+  const blocked = await prisma.$transaction(async (tx) => {
+    // Lock the row so a late payment callback cannot settle it meanwhile.
+    await tx.$queryRaw`SELECT "id" FROM "Order" WHERE "id" = ${id} FOR UPDATE`;
+    const order = await tx.order.findUnique({
+      where: { id },
+      select: {
+        status: true,
+        payment: {
+          select: { status: true, providerRef: true, updatedAt: true },
+        },
+        events: { select: { status: true } },
+      },
+    });
+    if (!order) {
+      return "Sipariş bulunamadı.";
+    }
+    const reason = deleteBlocker({
+      status: order.status,
+      payment: order.payment,
+      history: order.events.map((event) => event.status),
+    });
+    if (reason) {
+      return reason;
+    }
+    // Items, events, payment, shipment and coupon usage go with it.
+    await tx.order.delete({ where: { id } });
+    return null;
+  });
+  if (blocked) {
+    return { error: blocked };
+  }
+
+  revalidatePath("/admin/siparisler");
+  revalidatePath("/", "layout");
+  redirect(`/admin/siparisler?bildirim=siparis-silindi&iz=${Date.now()}`);
 }

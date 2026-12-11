@@ -4,19 +4,14 @@ import { revalidatePath } from "next/cache";
 import { redirect, unstable_rethrow } from "next/navigation";
 import { requireAdmin } from "@/lib/auth";
 import { emptyToNull, firstIssue, productSchema } from "@/lib/admin/schema";
-import {
-  isLocalImagePath,
-  removeStoredImages,
-  saveUpload,
-} from "@/lib/admin/images";
+import { removeStoredImages, saveUpload } from "@/lib/admin/images";
+import { planImages } from "@/lib/admin/product-images";
 import { isUniqueConflict } from "@/lib/admin/labels";
 import { prisma } from "@/lib/db";
 import { notifyStockAlerts } from "@/lib/stock-alert";
 import { slugify } from "@/lib/slug";
 
 export type FormState = { error?: string };
-
-const imageLimit = 8;
 
 function readProduct(formData: FormData) {
   const parsed = productSchema.safeParse({
@@ -37,8 +32,6 @@ function readProduct(formData: FormData) {
     categoryId: formData.get("categoryId"),
     seoTitle: formData.get("seoTitle"),
     seoDescription: formData.get("seoDescription"),
-    imageAlt: formData.get("imageAlt"),
-    imagePath: formData.get("imagePath"),
   });
   if (!parsed.success) {
     return { error: firstIssue(parsed.error) };
@@ -48,43 +41,15 @@ function readProduct(formData: FormData) {
   if (!slug) {
     return { error: "Kısa adres üretilemedi." };
   }
-  if (parsed.data.imagePath && !isLocalImagePath(parsed.data.imagePath)) {
-    return { error: "Görsel yolu /catalog veya /uploads ile başlamalı." };
-  }
   return { data: { ...parsed.data, slug } };
 }
 
-async function newImages(
-  formData: FormData,
-  alt: string,
-): Promise<{ error: string } | { images: { url: string; alt: string }[] }> {
-  const images: { url: string; alt: string }[] = [];
-  const imagePath = String(formData.get("imagePath") ?? "").trim();
-  if (imagePath) {
-    images.push({ url: imagePath, alt: alt || "Ürün görseli" });
-  }
-
-  for (const value of formData.getAll("uploadedUrl")) {
-    const url = String(value).trim();
-    if (url && isLocalImagePath(url)) {
-      images.push({ url, alt: alt || "Ürün görseli" });
-    }
-  }
-
-  const files = formData
-    .getAll("images")
-    .filter((item): item is File => item instanceof File && item.size > 0);
-
-  for (const file of files) {
-    const saved = await saveUpload(file);
-    if ("error" in saved) {
-      await removeStoredImages(images.map((image) => image.url));
-      return saved;
-    }
-    images.push({ url: saved.url, alt: alt || "Ürün görseli" });
-  }
-
-  return { images };
+/** Files the editor uploaded for this save; removed again if saving fails. */
+function freshUploads(formData: FormData) {
+  return formData
+    .getAll("uploadedUrl")
+    .map((value) => String(value))
+    .filter((url) => url.startsWith("/uploads/"));
 }
 
 export async function storeAdminImage(
@@ -125,13 +90,11 @@ export async function createProduct(
     return { error: "Kategori bulunamadı." };
   }
 
-  const uploaded = await newImages(formData, parsed.data.imageAlt);
-  if ("error" in uploaded) {
-    return uploaded;
-  }
-  if (uploaded.images.length > imageLimit) {
-    await removeStoredImages(uploaded.images.map((image) => image.url));
-    return { error: "En fazla 8 görsel eklenebilir." };
+  const uploads = freshUploads(formData);
+  const images = planImages(String(formData.get("imageList") ?? ""), new Set());
+  if ("error" in images) {
+    await removeStoredImages(uploads);
+    return images;
   }
 
   try {
@@ -157,17 +120,12 @@ export async function createProduct(
         categoryId: parsed.data.categoryId,
         seoTitle: emptyToNull(parsed.data.seoTitle),
         seoDescription: emptyToNull(parsed.data.seoDescription),
-        images: {
-          create: uploaded.images.map((image, index) => ({
-            ...image,
-            sortOrder: index,
-          })),
-        },
+        images: { create: images.plan.add },
       },
     });
   } catch (error) {
     unstable_rethrow(error);
-    await removeStoredImages(uploaded.images.map((image) => image.url));
+    await removeStoredImages(uploads);
     if (isUniqueConflict(error)) {
       return { error: "Bu kısa adres veya stok kodu kullanılıyor." };
     }
@@ -211,16 +169,20 @@ export async function updateProduct(
     return { error: "Kategori bulunamadı." };
   }
 
-  const removeIds = new Set(formData.getAll("removeImage").map(String));
-  const kept = current.images.filter((image) => !removeIds.has(image.id));
-  const uploaded = await newImages(formData, parsed.data.imageAlt);
-  if ("error" in uploaded) {
-    return uploaded;
+  const uploads = freshUploads(formData);
+  const images = planImages(
+    String(formData.get("imageList") ?? ""),
+    new Set(current.images.map((image) => image.id)),
+  );
+  if ("error" in images) {
+    await removeStoredImages(uploads);
+    return images;
   }
-  if (kept.length + uploaded.images.length > imageLimit) {
-    await removeStoredImages(uploaded.images.map((image) => image.url));
-    return { error: "En fazla 8 görsel eklenebilir." };
-  }
+  const keptIds = new Set(images.plan.keep.map((image) => image.id));
+  const stillUsed = new Set(images.plan.add.map((image) => image.url));
+  const removed = current.images.filter(
+    (image) => !keptIds.has(image.id) && !stillUsed.has(image.url),
+  );
 
   try {
     const before = await prisma.product.findUnique({
@@ -229,48 +191,49 @@ export async function updateProduct(
     });
     const priceChanged =
       !before || Number(before.price) !== Number(parsed.data.price);
-    await prisma.product.update({
-      where: { id },
-      data: {
-        name: parsed.data.name,
-        slug: parsed.data.slug,
-        summary: parsed.data.summary,
-        description: parsed.data.description,
-        details: parsed.data.details,
-        price: parsed.data.price,
-        compareAtPrice: null,
-        ...(priceChanged
-          ? { priceHistory: { create: { price: parsed.data.price } } }
-          : {}),
-        sku: parsed.data.sku,
-        stock: parsed.data.stock,
-        defaultWidth: parsed.data.defaultWidth,
-        defaultHeight: parsed.data.defaultHeight,
-        areaIncrease: parsed.data.areaIncrease,
-        areaDecrease: parsed.data.areaDecrease,
-        status: parsed.data.status,
-        featured: parsed.data.featured,
-        categoryId: parsed.data.categoryId,
-        seoTitle: emptyToNull(parsed.data.seoTitle),
-        seoDescription: emptyToNull(parsed.data.seoDescription),
-        images: {
-          deleteMany: { id: { in: [...removeIds] } },
-          create: uploaded.images.map((image, index) => ({
-            ...image,
-            sortOrder: kept.length + index,
-          })),
+    await prisma.$transaction(async (tx) => {
+      await tx.productImage.deleteMany({
+        where: { productId: id, id: { notIn: [...keptIds] } },
+      });
+      for (const image of images.plan.keep) {
+        await tx.productImage.update({
+          where: { id: image.id },
+          data: { alt: image.alt, sortOrder: image.sortOrder },
+        });
+      }
+      await tx.product.update({
+        where: { id },
+        data: {
+          name: parsed.data.name,
+          slug: parsed.data.slug,
+          summary: parsed.data.summary,
+          description: parsed.data.description,
+          details: parsed.data.details,
+          price: parsed.data.price,
+          compareAtPrice: null,
+          ...(priceChanged
+            ? { priceHistory: { create: { price: parsed.data.price } } }
+            : {}),
+          sku: parsed.data.sku,
+          stock: parsed.data.stock,
+          defaultWidth: parsed.data.defaultWidth,
+          defaultHeight: parsed.data.defaultHeight,
+          areaIncrease: parsed.data.areaIncrease,
+          areaDecrease: parsed.data.areaDecrease,
+          status: parsed.data.status,
+          featured: parsed.data.featured,
+          categoryId: parsed.data.categoryId,
+          seoTitle: emptyToNull(parsed.data.seoTitle),
+          seoDescription: emptyToNull(parsed.data.seoDescription),
+          images: { create: images.plan.add },
+          sizes: { deleteMany: {} },
         },
-        sizes: { deleteMany: {} },
-      },
+      });
     });
-    await removeStoredImages(
-      current.images
-        .filter((image) => removeIds.has(image.id))
-        .map((image) => image.url),
-    );
+    await removeStoredImages(removed.map((image) => image.url));
   } catch (error) {
     unstable_rethrow(error);
-    await removeStoredImages(uploaded.images.map((image) => image.url));
+    await removeStoredImages(uploads);
     if (isUniqueConflict(error)) {
       return { error: "Bu kısa adres veya stok kodu kullanılıyor." };
     }

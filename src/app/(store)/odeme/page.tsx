@@ -2,11 +2,16 @@ import type { Metadata } from "next";
 import Image from "next/image";
 import Link from "next/link";
 import { CheckoutForm } from "@/components/storefront/checkout-form";
+import { DiscountRows } from "@/components/storefront/discount-rows";
 import { CheckoutEvent } from "@/components/storefront/track-events";
 import { getCustomer, listAddresses } from "@/lib/account";
 import { getCartView } from "@/lib/cart";
-import { formatPrice, formatSize } from "@/lib/format";
-import { activeProvider, liveChargeClosed } from "@/lib/payments/providers";
+import { formatPersonName, formatPrice, formatSize } from "@/lib/format";
+import {
+  activeProvider,
+  liveChargeClosed,
+  localPreview,
+} from "@/lib/payments/providers";
 
 export const metadata: Metadata = {
   title: "Sipariş",
@@ -18,11 +23,17 @@ export default async function CheckoutPage() {
   const [cart, customer] = await Promise.all([getCartView(), getCustomer()]);
   const saved = customer ? await listAddresses(customer.id) : [];
   const ready = cart.lines.some((line) => line.available);
-  const testMode = activeProvider() === "mock";
+  // Local preview reads as the live store, so no test-mode wording.
+  const testMode = activeProvider() === "mock" && !localPreview();
   const paymentClosed = !testMode && Boolean(liveChargeClosed());
   const addresses = saved.map((address) => ({
     id: address.id,
-    label: `${address.district} / ${address.city}`,
+    label: [
+      address.label ? formatPersonName(address.label) : "",
+      `${formatPersonName(address.district)} / ${formatPersonName(address.city)}`,
+    ]
+      .filter(Boolean)
+      .join(" · "),
     fullName: address.fullName,
     phone: address.phone,
     email: customer?.email ?? "",
@@ -92,14 +103,7 @@ export default async function CheckoutPage() {
           <dt className="text-muted">Ara toplam</dt>
           <dd className="text-espresso">{formatPrice(cart.subtotal)}</dd>
         </div>
-        {cart.discount > 0 ? (
-          <div className="flex justify-between gap-4">
-            <dt className="text-muted">
-              İndirim{cart.couponCode ? ` (${cart.couponCode})` : ""}
-            </dt>
-            <dd className="text-espresso">−{formatPrice(cart.discount)}</dd>
-          </div>
-        ) : null}
+        <DiscountRows cart={cart} />
         <div className="flex justify-between gap-4">
           <dt className="text-muted">Kargo</dt>
           <dd className="text-espresso">

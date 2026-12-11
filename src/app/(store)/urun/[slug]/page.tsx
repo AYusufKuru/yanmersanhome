@@ -25,13 +25,12 @@ import { categoryLabel, getActiveProduct } from "@/lib/catalog";
 import { buildDescription, clipDescription, pageMetadata } from "@/lib/seo";
 import { getProductConversation, ratingCounts } from "@/lib/feedback";
 import {
-  offerLabel,
-  offersForProducts,
+  offerLabelsForProduct,
   productDemand,
   recentBuyers,
 } from "@/lib/offer";
 import { wishlistHas } from "@/lib/wishlist";
-import { activeProvider } from "@/lib/payments/providers";
+import { activeProvider, localPreview } from "@/lib/payments/providers";
 import { absoluteUrl } from "@/lib/site";
 
 type ProductPageProps = {
@@ -71,7 +70,7 @@ export async function generateMetadata({
 export default async function ProductPage({ params }: ProductPageProps) {
   const { slug } = await params;
   // Test payments are not purchases: no "bought in 24h" line while mock.
-  const liveProvider = activeProvider() !== "mock";
+  const liveProvider = activeProvider() !== "mock" || localPreview();
   const [page, customer, admin] = await Promise.all([
     getActiveProduct(slug),
     getCustomer(),
@@ -81,11 +80,11 @@ export default async function ProductPage({ params }: ProductPageProps) {
     notFound();
   }
 
-  const { product, related, sizing } = page;
+  const { product, categoryId, related, sizing } = page;
   const [conversation, offers, buyers, saved, counts, seller, cart] =
     await Promise.all([
       getProductConversation(product.id, customer?.id ?? null),
-      offersForProducts([product.id]),
+      offerLabelsForProduct({ id: product.id, categoryId }),
       recentBuyers(product.id),
       wishlistHas(product.id),
       ratingCounts(product.id),
@@ -105,7 +104,6 @@ export default async function ProductPage({ params }: ProductPageProps) {
       : spentAfter >= seller.freeShippingLimit
         ? "Bu ürünle siparişinizde kargo ücretsiz."
         : `${formatPrice(seller.freeShippingLimit)} üzeri kargo ücretsiz · bu ürünle birlikte ${formatPrice(seller.freeShippingLimit - spentAfter)} kaldı.`;
-  const offer = offers.get(product.id) ?? null;
   const compare =
     product.compareAtPrice !== null && product.compareAtPrice > product.price
       ? product.compareAtPrice
@@ -377,7 +375,7 @@ export default async function ProductPage({ params }: ProductPageProps) {
             stock={product.stock}
             price={product.price}
             compare={compare}
-            offerLabel={offer ? offerLabel(offer) : null}
+            offerLabels={offers}
             defaultWidth={sizing.defaultWidth}
             defaultHeight={sizing.defaultHeight}
             areaIncrease={sizing.areaIncrease}

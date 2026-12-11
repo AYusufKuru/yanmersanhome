@@ -118,6 +118,7 @@ model Address {
   id         String   @id @default(cuid())
   userId     String?
   user       User?    @relation(fields: [userId], references: [id], onDelete: SetNull)
+  label      String?
   fullName   String
   phone      String
   city       String
@@ -131,20 +132,21 @@ model Address {
 }
 
 model Category {
-  id             String     @id @default(cuid())
-  slug           String     @unique
+  id             String          @id @default(cuid())
+  slug           String          @unique
   name           String
-  description    String     @default("")
+  description    String          @default("")
   image          String?
   seoTitle       String?
   seoDescription String?
-  sortOrder      Int        @default(0)
+  sortOrder      Int             @default(0)
   parentId       String?
-  parent         Category?  @relation("CategoryTree", fields: [parentId], references: [id], onDelete: Restrict)
-  children       Category[] @relation("CategoryTree")
+  parent         Category?       @relation("CategoryTree", fields: [parentId], references: [id], onDelete: Restrict)
+  children       Category[]      @relation("CategoryTree")
   products       Product[]
-  createdAt      DateTime   @default(now())
-  updatedAt      DateTime   @updatedAt
+  offers         OfferCategory[]
+  createdAt      DateTime        @default(now())
+  updatedAt      DateTime        @updatedAt
 
   @@index([parentId])
   @@index([sortOrder])
@@ -339,6 +341,10 @@ model Order {
   termsAcceptedAt    DateTime?
   /// Optional card text the buyer wants packed with a gift.
   giftNote           String?
+  /// Campaigns that discounted the order, e.g. "2. ürüne %50: ₺375".
+  offerSummary       String?
+  /// Cart the order was placed from; emptied only once payment succeeds.
+  cartId             String?
   items              OrderItem[]
   payment            Payment?
   shipment           Shipment?
@@ -350,6 +356,7 @@ model Order {
   @@index([email])
   @@index([userId])
   @@index([status, createdAt])
+  @@index([cartId])
 }
 
 model OrderItem {
@@ -434,14 +441,60 @@ model Shipment {
   updatedAt      DateTime  @updatedAt
 }
 
+enum OfferKind {
+  /// N or more eligible items: percent off all of them.
+  QUANTITY_PERCENT
+  /// Every N eligible items: the cheapest `rewardQuantity` get percent off.
+  CHEAPEST_DISCOUNT
+  /// N eligible items for a fixed `amount`.
+  BUNDLE_PRICE
+  /// Eligible items worth `minSubtotal` or more: percent or `amount` off.
+  SPEND_DISCOUNT
+}
+
+enum OfferScope {
+  ALL
+  CATEGORIES
+  PRODUCTS
+}
+
 model Offer {
-  id          String         @id @default(cuid())
-  minQuantity Int
-  percent     Int
-  active      Boolean        @default(true)
-  products    OfferProduct[]
-  createdAt   DateTime       @default(now())
-  updatedAt   DateTime       @updatedAt
+  id                 String          @id @default(cuid())
+  /// Shown to customers; empty = generated from the rule.
+  name               String          @default("")
+  kind               OfferKind       @default(QUANTITY_PERCENT)
+  scope              OfferScope      @default(PRODUCTS)
+  /// Threshold (QUANTITY_PERCENT) or group size (CHEAPEST_DISCOUNT, BUNDLE_PRICE).
+  minQuantity        Int             @default(2)
+  /// CHEAPEST_DISCOUNT: discounted items per group.
+  rewardQuantity     Int             @default(1)
+  /// Percent off; 0 when a fixed amount is used.
+  percent            Int             @default(0)
+  /// BUNDLE_PRICE: price of one group. SPEND_DISCOUNT: amount off (null = percent).
+  amount             Decimal?        @db.Decimal(12, 2)
+  /// SPEND_DISCOUNT: eligible items must reach this total.
+  minSubtotal        Decimal?        @db.Decimal(12, 2)
+  /// Times the rule may apply in one order; null = no limit.
+  maxApplications    Int?
+  /// false: a coupon only discounts items outside this offer.
+  combinesWithCoupon Boolean         @default(true)
+  startsAt           DateTime?
+  endsAt             DateTime?
+  active             Boolean         @default(true)
+  products           OfferProduct[]
+  categories         OfferCategory[]
+  createdAt          DateTime        @default(now())
+  updatedAt          DateTime        @updatedAt
+}
+
+model OfferCategory {
+  offerId    String
+  offer      Offer    @relation(fields: [offerId], references: [id], onDelete: Cascade)
+  categoryId String
+  category   Category @relation(fields: [categoryId], references: [id], onDelete: Cascade)
+
+  @@id([offerId, categoryId])
+  @@index([categoryId])
 }
 
 model OfferProduct {

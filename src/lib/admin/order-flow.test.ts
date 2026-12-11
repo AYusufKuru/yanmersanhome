@@ -1,6 +1,11 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
-import { canSetStatus, restoresStock, takesStock } from "./order-flow";
+import {
+  canSetStatus,
+  deleteBlocker,
+  restoresStock,
+  takesStock,
+} from "./order-flow";
 
 describe("sipariş durumu", () => {
   it("yalnızca ileri gider", () => {
@@ -50,4 +55,78 @@ describe("sipariş durumu", () => {
     assert.equal(takesStock("PAID", "PREPARING"), false);
     assert.equal(takesStock("PAID", "PAID"), false);
   });
+});
+
+it("yalnızca satışa dönüşmemiş sipariş silinir", () => {
+  const now = new Date("2026-12-11T12:00:00Z");
+  const payment = (
+    status: "PENDING" | "SUCCEEDED" | "FAILED",
+    providerRef: string | null = null,
+    minutesAgo = 0,
+  ) => ({
+    status,
+    providerRef,
+    updatedAt: new Date(now.getTime() - minutesAgo * 60_000),
+  });
+
+  assert.equal(
+    deleteBlocker(
+      { status: "PENDING", payment: payment("PENDING"), history: ["PENDING"] },
+      now,
+    ),
+    null,
+  );
+  assert.equal(
+    deleteBlocker(
+      {
+        status: "CANCELLED",
+        payment: payment("FAILED", "tok"),
+        history: ["PENDING", "CANCELLED"],
+      },
+      now,
+    ),
+    null,
+  );
+  assert.notEqual(
+    deleteBlocker(
+      { status: "PAID", payment: payment("SUCCEEDED"), history: ["PAID"] },
+      now,
+    ),
+    null,
+  );
+  // Paid by hand (bank transfer), then cancelled: still a sale record.
+  assert.notEqual(
+    deleteBlocker(
+      {
+        status: "CANCELLED",
+        payment: payment("PENDING"),
+        history: ["PENDING", "PAID", "CANCELLED"],
+      },
+      now,
+    ),
+    null,
+  );
+  // A card session started minutes ago may still report a charge.
+  assert.notEqual(
+    deleteBlocker(
+      {
+        status: "PENDING",
+        payment: payment("PENDING", "tok", 5),
+        history: ["PENDING"],
+      },
+      now,
+    ),
+    null,
+  );
+  assert.equal(
+    deleteBlocker(
+      {
+        status: "PENDING",
+        payment: payment("PENDING", "tok", 90),
+        history: ["PENDING"],
+      },
+      now,
+    ),
+    null,
+  );
 });
