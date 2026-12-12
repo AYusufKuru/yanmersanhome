@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { ReviewPhotos } from "@/components/storefront/review-photos";
 import {
   AnswerForm,
@@ -72,7 +72,7 @@ function ReviewCard({ review }: { review: ProductReview }) {
   const name = formatPersonName(review.user.name);
   const initial = name.charAt(0).toLocaleUpperCase("tr-TR");
   return (
-    <article className="rounded-xl bg-[#f4efe8] p-2.5 lg:rounded-2xl lg:p-4">
+    <article className="h-full rounded-xl bg-[#f4efe8] p-3 lg:rounded-2xl lg:p-4">
       <div className="flex items-start justify-between gap-2 lg:gap-3">
         <div className="flex min-w-0 items-start gap-2 lg:gap-3">
           <span className="grid h-7 w-7 shrink-0 place-items-center rounded-full bg-white text-xs font-medium text-[#3f2e27] lg:h-9 lg:w-9 lg:text-sm">
@@ -105,6 +105,60 @@ function ReviewCard({ review }: { review: ProductReview }) {
   );
 }
 
+/** Score, stars and per-star bars. Shown under the gallery on desktop. */
+export function ReviewSummary({
+  reviewCount,
+  ratingAverage,
+  counts,
+  className = "",
+}: {
+  reviewCount: number;
+  ratingAverage: number | null;
+  counts: RatingCounts;
+  className?: string;
+}) {
+  const score =
+    ratingAverage !== null && reviewCount > 0
+      ? formatRating(ratingAverage)
+      : "0,0";
+  return (
+    <div className={className}>
+      <p className="text-2xl font-bold tracking-tight text-[#3f2e27] lg:text-4xl">
+        {score}
+      </p>
+      <div className="mt-2">
+        <StarRow value={ratingAverage ?? 0} size="md" tone="gold" />
+      </div>
+      <p className="mt-1 text-xs text-[#8a7b70] lg:text-sm">
+        ({reviewCount} Değerlendirme)
+      </p>
+      <ul className="mt-5 space-y-2">
+        {([5, 4, 3, 2, 1] as const).map((star) => {
+          const share =
+            reviewCount > 0
+              ? Math.round((counts[star] / reviewCount) * 100)
+              : 0;
+          return (
+            <li
+              key={star}
+              className="grid grid-cols-[3.6rem_1fr_2.4rem] items-center gap-2 text-xs text-[#3f2e27] lg:grid-cols-[4.5rem_1fr_2.5rem] lg:gap-3 lg:text-sm"
+            >
+              <span>{star} Yıldız</span>
+              <span className="h-1.5 overflow-hidden rounded-full bg-[#eadfd3]">
+                <span
+                  className="block h-full rounded-full bg-[#3a2a22]"
+                  style={{ width: `${share}%` }}
+                />
+              </span>
+              <span className="text-right text-[#8a7b70]">%{share}</span>
+            </li>
+          );
+        })}
+      </ul>
+    </div>
+  );
+}
+
 export function ProductFeedback({
   slug,
   signedIn,
@@ -128,13 +182,43 @@ export function ProductFeedback({
   ratingAverage: number | null;
   counts: RatingCounts;
 }) {
-  const [index, setIndex] = useState(0);
   const [open, setOpen] = useState(false);
-  const score =
-    ratingAverage !== null && reviewCount > 0
-      ? formatRating(ratingAverage)
-      : "0,0";
-  const current = reviews[index] ?? null;
+  const rowRef = useRef<HTMLUListElement>(null);
+  const [edges, setEdges] = useState({ prev: false, next: false });
+
+  const updateEdges = useCallback(() => {
+    const row = rowRef.current;
+    if (!row) {
+      return;
+    }
+    setEdges({
+      prev: row.scrollLeft > 4,
+      next: row.scrollLeft + row.clientWidth < row.scrollWidth - 4,
+    });
+  }, []);
+
+  useEffect(() => {
+    if (open) {
+      return;
+    }
+    updateEdges();
+    window.addEventListener("resize", updateEdges);
+    return () => window.removeEventListener("resize", updateEdges);
+  }, [open, reviews.length, updateEdges]);
+
+  function slide(direction: 1 | -1) {
+    const row = rowRef.current;
+    if (!row) {
+      return;
+    }
+    const reduce = window.matchMedia(
+      "(prefers-reduced-motion: reduce)",
+    ).matches;
+    row.scrollBy({
+      left: direction * row.clientWidth,
+      behavior: reduce ? "auto" : "smooth",
+    });
+  }
 
   useEffect(() => {
     function sync() {
@@ -206,47 +290,13 @@ export function ProductFeedback({
           ) : null}
         </div>
       ) : (
-        <div
-          className={`mt-4 grid items-start gap-3 lg:mt-6 lg:grid-cols-2 lg:gap-8 ${open ? "grid-cols-1 gap-y-6" : "grid-cols-2"}`}
-        >
-          <div>
-            <p className="text-2xl font-bold tracking-tight text-[#3f2e27] lg:text-4xl">
-              {score}
-            </p>
-            <div className="mt-2">
-              <StarRow
-                value={reviewCount > 0 ? (ratingAverage ?? 0) : 0}
-                size="md"
-                tone="gold"
-              />
-            </div>
-            <p className="mt-1 text-[11px] text-[#8a7b70] lg:text-sm">
-              ({reviewCount} Değerlendirme)
-            </p>
-            <ul className="mt-5 space-y-2">
-              {([5, 4, 3, 2, 1] as const).map((star) => {
-                const share =
-                  reviewCount > 0
-                    ? Math.round((counts[star] / reviewCount) * 100)
-                    : 0;
-                return (
-                  <li
-                    key={star}
-                    className="grid grid-cols-[3.1rem_1fr_1.8rem] items-center gap-1.5 text-[10px] text-[#3f2e27] lg:grid-cols-[4.5rem_1fr_2.5rem] lg:gap-3 lg:text-sm"
-                  >
-                    <span>{star} Yıldız</span>
-                    <span className="h-1.5 overflow-hidden rounded-full bg-[#eadfd3]">
-                      <span
-                        className="block h-full rounded-full bg-[#3a2a22]"
-                        style={{ width: `${share}%` }}
-                      />
-                    </span>
-                    <span className="text-right text-[#8a7b70]">%{share}</span>
-                  </li>
-                );
-              })}
-            </ul>
-          </div>
+        <div className="mt-4 lg:mt-6">
+          <ReviewSummary
+            reviewCount={reviewCount}
+            ratingAverage={ratingAverage}
+            counts={counts}
+            className="mb-6 max-w-md lg:hidden"
+          />
           <div>
             <div className="flex items-center justify-between gap-2 text-[11px] lg:gap-3 lg:text-sm">
               <p className="inline-flex items-center gap-1.5 font-medium text-[#3f2e27]">
@@ -295,7 +345,7 @@ export function ProductFeedback({
                         id="tum-yorumlar"
                         tabIndex={0}
                         aria-label={`Tüm yorumlar (${reviews.length})`}
-                        className="max-h-[26rem] space-y-3 overflow-y-auto overscroll-contain rounded-xl pr-1.5 pb-6 [scrollbar-color:#cdbfb1_transparent] [scrollbar-width:thin] focus-visible:ring-2 focus-visible:ring-[#3f2e27] focus-visible:outline-none lg:max-h-[34rem]"
+                        className="grid max-h-[26rem] gap-3 overflow-y-auto sm:grid-cols-2 lg:max-h-[36rem] lg:grid-cols-3 lg:gap-4 overscroll-contain rounded-xl pr-1.5 pb-6 [scrollbar-color:#cdbfb1_transparent] [scrollbar-width:thin] focus-visible:ring-2 focus-visible:ring-[#3f2e27] focus-visible:outline-none"
                       >
                         {reviews.map((review) => (
                           <li key={review.id}>
@@ -303,7 +353,7 @@ export function ProductFeedback({
                           </li>
                         ))}
                       </ul>
-                      {reviews.length > 2 ? (
+                      {reviews.length > 3 ? (
                         <div
                           aria-hidden="true"
                           className="pointer-events-none absolute inset-x-0 bottom-0 h-8 bg-gradient-to-t from-background to-transparent"
@@ -323,8 +373,22 @@ export function ProductFeedback({
                     Henüz değerlendirme yok.
                   </p>
                 )
-              ) : current ? (
-                <ReviewCard review={current} />
+              ) : reviews.length > 0 ? (
+                <ul
+                  ref={rowRef}
+                  onScroll={updateEdges}
+                  aria-label="Yorumlar"
+                  className="flex snap-x snap-mandatory gap-3 overflow-x-auto overscroll-x-contain [scrollbar-width:none] lg:gap-4 [&::-webkit-scrollbar]:hidden"
+                >
+                  {reviews.map((review) => (
+                    <li
+                      key={review.id}
+                      className="w-[85%] shrink-0 snap-start sm:w-[calc((100%-0.75rem)/2)] lg:w-[calc((100%-2rem)/3)]"
+                    >
+                      <ReviewCard review={review} />
+                    </li>
+                  ))}
+                </ul>
               ) : (
                 <p className="rounded-2xl bg-[#f4efe8] p-4 text-sm text-[#8a7b70]">
                   Henüz değerlendirme yok.
@@ -344,24 +408,22 @@ export function ProductFeedback({
                 <MemberPrompt text="Yorum ve puan için üye girişi gerekli." />
               )
             ) : null}
-            {!open && reviews.length > 1 ? (
+            {!open && (edges.prev || edges.next) ? (
               <div className="mt-3 flex justify-end gap-2">
                 <button
                   type="button"
-                  aria-label="Önceki yorum"
-                  disabled={index === 0}
-                  onClick={() => setIndex((value) => Math.max(0, value - 1))}
+                  aria-label="Önceki yorumlar"
+                  disabled={!edges.prev}
+                  onClick={() => slide(-1)}
                   className="grid h-8 w-8 place-items-center rounded-full border border-line text-espresso disabled:opacity-40"
                 >
                   ‹
                 </button>
                 <button
                   type="button"
-                  aria-label="Sonraki yorum"
-                  disabled={index >= reviews.length - 1}
-                  onClick={() =>
-                    setIndex((value) => Math.min(reviews.length - 1, value + 1))
-                  }
+                  aria-label="Sonraki yorumlar"
+                  disabled={!edges.next}
+                  onClick={() => slide(1)}
                   className="grid h-8 w-8 place-items-center rounded-full border border-line text-espresso disabled:opacity-40"
                 >
                   ›

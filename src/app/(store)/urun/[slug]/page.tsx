@@ -10,6 +10,7 @@ import { WishlistButton } from "@/components/storefront/wishlist-button";
 import { JsonLd } from "@/components/storefront/json-ld";
 import {
   ProductFeedback,
+  ReviewSummary,
   type ProductFact,
 } from "@/components/storefront/product-feedback";
 import { ProductGrid } from "@/components/storefront/product-grid";
@@ -301,6 +302,29 @@ export default async function ProductPage({ params }: ProductPageProps) {
               />
             }
           />
+          {product.reviewCount > 0 ? (
+            // Desktop only: fills the empty space under the gallery. Phones
+            // see the same summary at the top of the reviews section.
+            <div className="mt-10 hidden max-w-lg lg:block">
+              <div className="flex items-baseline justify-between gap-4">
+                <p className="text-xl font-bold text-[#3f2e27]">
+                  Müşteri Yorumları
+                </p>
+                <a
+                  href="#degerlendirmeler"
+                  className="text-sm text-[#8a7b70] hover:text-[#3f2e27]"
+                >
+                  Yorumları gör ↓
+                </a>
+              </div>
+              <ReviewSummary
+                reviewCount={product.reviewCount}
+                ratingAverage={product.ratingAverage}
+                counts={counts}
+                className="mt-4"
+              />
+            </div>
+          ) : null}
         </div>
         <div>
           {product.featured ? (
