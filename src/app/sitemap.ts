@@ -33,6 +33,12 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
       changeFrequency: "daily",
       priority: 1,
     },
+    {
+      url: absoluteUrl("/nisan-tepsisi"),
+      lastModified: newest,
+      changeFrequency: "weekly",
+      priority: 0.9,
+    },
     ...[
       "/iletisim",
       "/hakkimizda",

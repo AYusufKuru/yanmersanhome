@@ -472,6 +472,27 @@ export async function searchActiveProducts(query: string) {
 }
 
 /**
+ * Active products whose name or slug carries one of the given words, for
+ * topic landing pages (e.g. "nişan" for /nisan-tepsisi). Buyable first.
+ */
+export async function topicProducts(nameWords: string[], slugWords: string[]) {
+  const rows = await prisma.product.findMany({
+    where: {
+      status: "ACTIVE",
+      OR: [
+        ...nameWords.map((word) => ({
+          name: { contains: word, mode: "insensitive" as const },
+        })),
+        ...slugWords.map((word) => ({ slug: { contains: word } })),
+      ],
+    },
+    orderBy: [{ featured: "desc" }, { createdAt: "asc" }],
+    select: productSelect,
+  });
+  return present(inStockFirst(rows));
+}
+
+/**
  * A few buyable products for dead ends (no search results, nothing left in
  * the cart): featured first, then the most recently updated.
  */
