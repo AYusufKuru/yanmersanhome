@@ -10,12 +10,13 @@ import { getSellerProfile } from "@/lib/legal-identity";
 import { absoluteUrl } from "@/lib/site";
 import { categoryLabel, heroSlides, homeCategoryRows } from "@/lib/catalog";
 import { formatPrice } from "@/lib/format";
-import { pageMetadata, siteDescription } from "@/lib/seo";
+import { pageMetadata } from "@/lib/seo";
 import { savedProductIds } from "@/lib/wishlist";
 
 export const metadata: Metadata = pageMetadata({
-  title: { absolute: "Yanmersanhome · Mermer, ahşap ve kişisel ürünler" },
-  description: siteDescription,
+  title: { absolute: "Yanmersanhome | Mermer, Ahşap ve Kişisel Ev Ürünleri" },
+  description:
+    "Mermer sunum tabağı, ahşap destekli tepsi ve kişiye özel ev ürünleri. Evde uzun süre kalan, sade parçalar. Yanmersanhome'da keşfedin.",
   path: "/",
 });
 
@@ -57,7 +58,7 @@ export default async function Home() {
         ]}
       />
       <h1 className="sr-only">
-        Yanmersanhome: mermer, ahşap ve kişisel ürünler
+        Yanmersanhome: mermer sunum, ahşap tepsi ve kişiye özel ev ürünleri
       </h1>
       {slides.length > 0 ? <HeroSlider slides={slides} /> : null}
       <Assurance />
