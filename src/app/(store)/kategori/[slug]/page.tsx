@@ -92,24 +92,46 @@ export default async function CategoryPage({
   return (
     <section className="mx-auto max-w-7xl px-4 py-8 sm:px-6 sm:py-12">
       <JsonLd
-        data={{
-          "@context": "https://schema.org",
-          "@type": "BreadcrumbList",
-          itemListElement: [
-            {
-              "@type": "ListItem",
-              position: 1,
-              name: "Ana sayfa",
-              item: absoluteUrl("/"),
-            },
-            {
-              "@type": "ListItem",
-              position: 2,
-              name: page.category.name,
-              item: absoluteUrl(`/kategori/${page.category.slug}`),
-            },
-          ],
-        }}
+        data={[
+          {
+            "@context": "https://schema.org",
+            "@type": "BreadcrumbList",
+            itemListElement: [
+              {
+                "@type": "ListItem",
+                position: 1,
+                name: "Ana sayfa",
+                item: absoluteUrl("/"),
+              },
+              {
+                "@type": "ListItem",
+                position: 2,
+                name: page.category.name,
+                item: absoluteUrl(`/kategori/${page.category.slug}`),
+              },
+            ],
+          },
+          ...(page.products.length > 0
+            ? [
+                {
+                  "@context": "https://schema.org",
+                  "@type": "CollectionPage",
+                  name: page.category.name,
+                  url: absoluteUrl(`/kategori/${page.category.slug}`),
+                  inLanguage: "tr-TR",
+                  mainEntity: {
+                    "@type": "ItemList",
+                    itemListElement: page.products.map((product, index) => ({
+                      "@type": "ListItem",
+                      position: index + 1,
+                      url: absoluteUrl(`/urun/${product.slug}`),
+                      name: product.name,
+                    })),
+                  },
+                },
+              ]
+            : []),
+        ]}
       />
       <div className="surface-panel rounded-[2rem] px-6 py-10 sm:px-10 sm:py-14">
         <nav aria-label="Konum" className="text-sm text-espresso/75">
