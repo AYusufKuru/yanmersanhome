@@ -93,10 +93,16 @@ export function isMadeToOrder(label: string, rates: AreaRates) {
   if (!dims || "error" in dims) {
     return false;
   }
-  return dims.width !== rates.defaultWidth || dims.height !== rates.defaultHeight;
+  return (
+    dims.width !== rates.defaultWidth || dims.height !== rates.defaultHeight
+  );
 }
 
-export function unitLiraFromLabel(base: number, label: string, rates: AreaRates) {
+export function unitLiraFromLabel(
+  base: number,
+  label: string,
+  rates: AreaRates,
+) {
   const dims = parseCustomDimensions(label);
   if (!dims || "error" in dims) {
     return roundLira(Math.max(base, 0));

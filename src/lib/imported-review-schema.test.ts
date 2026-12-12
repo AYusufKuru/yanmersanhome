@@ -44,3 +44,24 @@ test("imported review rejects bad input", () => {
     assert.equal(result.success, false, JSON.stringify(patch));
   }
 });
+
+test("review photo addresses: only Trendyol CDN, normalised to 1200px", async () => {
+  const { reviewPhotoUrl } = await import("@/lib/feedback-schema");
+  assert.equal(
+    reviewPhotoUrl(
+      "https://cdn.dsmcdn.com/mnresize/300/300/prod-product-review-media_1/img/1/2/a-1.jpeg",
+    ),
+    "https://cdn.dsmcdn.com/mnresize/1200/1200/prod-product-review-media_1/img/1/2/a-1.jpeg",
+  );
+  for (const bad of [
+    "http://cdn.dsmcdn.com/a.jpeg",
+    "https://evil.example/a.jpeg",
+    "https://cdn.dsmcdn.com.evil.example/a.jpeg",
+    "https://user@cdn.dsmcdn.com/a.jpeg",
+    "https://cdn.dsmcdn.com:8443/a.jpeg",
+    "https://cdn.dsmcdn.com/a.svg",
+    "not a url",
+  ]) {
+    assert.equal(reviewPhotoUrl(bad), null, bad);
+  }
+});

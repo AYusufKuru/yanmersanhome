@@ -218,6 +218,8 @@ model Review {
   authorName String?
   // Platform a copied-in review came from (e.g. "Trendyol").
   source     String?
+  // Customer photos as /uploads/ URLs (admin-added for copied-in reviews).
+  images     String[] @default([])
   rating     Int
   body       String
   createdAt  DateTime @default(now())

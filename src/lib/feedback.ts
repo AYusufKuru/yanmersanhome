@@ -107,6 +107,7 @@ export async function getProductConversation(
         createdAt: true,
         authorName: true,
         source: true,
+        images: true,
         user: { select: { name: true } },
       },
     }),

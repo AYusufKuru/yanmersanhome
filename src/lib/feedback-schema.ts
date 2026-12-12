@@ -85,3 +85,34 @@ export const importedReviewSchema = z.object({
       { error: "Tarih bugünden ileri olamaz." },
     ),
 });
+
+/** The only host review photos may be copied from by address (Trendyol's CDN). */
+const photoHost = "cdn.dsmcdn.com";
+
+/**
+ * Normalises a Trendyol review photo address to its 1200px version, or null
+ * when it is not an https address on Trendyol's image CDN. The host check
+ * keeps the server from fetching arbitrary addresses.
+ */
+export function reviewPhotoUrl(value: string) {
+  let url: URL;
+  try {
+    url = new URL(value.trim());
+  } catch {
+    return null;
+  }
+  if (
+    url.protocol !== "https:" ||
+    url.hostname !== photoHost ||
+    url.username ||
+    url.password ||
+    url.port
+  ) {
+    return null;
+  }
+  const path = url.pathname.replace(/^\/mnresize\/\d+\/\d+\//, "/");
+  if (!/^\/[\w./-]+\.(jpe?g|png|webp)$/i.test(path) || path.includes("..")) {
+    return null;
+  }
+  return `https://${photoHost}/mnresize/1200/1200${path}`;
+}

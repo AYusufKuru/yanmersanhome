@@ -22,6 +22,8 @@ export type ProductReview = {
   user: Author;
   /** Platform a copied-in review came from; null for member reviews. */
   source?: string | null;
+  /** The customer's own photos. */
+  images?: string[];
 };
 
 export type ProductQuestionItem = {
@@ -101,7 +103,27 @@ function ReviewCard({
       <p className="mt-2 text-sm leading-6 whitespace-pre-line text-[#3f2e27]">
         {review.body}
       </p>
-      {image ? (
+      {review.images && review.images.length > 0 ? (
+        <div className="mt-3 flex flex-wrap gap-2">
+          {review.images.map((src, index) => (
+            <a
+              key={src}
+              href={src}
+              target="_blank"
+              rel="noopener"
+              aria-label={`Müşteri fotoğrafı ${index + 1}`}
+            >
+              {/* eslint-disable-next-line @next/next/no-img-element */}
+              <img
+                src={src}
+                alt={`${name} tarafından paylaşılan fotoğraf`}
+                loading="lazy"
+                className="h-16 w-16 rounded-xl object-cover lg:h-20 lg:w-20"
+              />
+            </a>
+          ))}
+        </div>
+      ) : image ? (
         // eslint-disable-next-line @next/next/no-img-element
         <img
           src={image}
