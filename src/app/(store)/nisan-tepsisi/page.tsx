@@ -32,7 +32,7 @@ const questions = [
   {
     question: "Nişan tepsisinin ölçüsü nedir?",
     answer:
-      "Nişan ve söz tepsilerimiz 30×20 cm, dikdörtgen formdadır. Tepsi setlerindeki damat kahvesi tepsisi 25×15 cm'dir. Her ürünün ölçüsü kendi sayfasında ayrıca yazar.",
+      "Nişan ve söz tepsilerimizin çoğu 30×20 cm, dikdörtgen formdadır; daha küçük modeller de vardır. Tepsi setlerindeki damat kahvesi tepsisi 25×15 cm'dir. Her modelin ölçüsü ürün adında ve kendi sayfasında yazar.",
   },
   {
     question: "Söz nişan tepsi setinde neler var?",
