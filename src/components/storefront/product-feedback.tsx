@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 import { useEffect, useState } from "react";
+import { ReviewPhotos } from "@/components/storefront/review-photos";
 import {
   AnswerForm,
   OwnQuestion,
@@ -98,25 +99,7 @@ function ReviewCard({ review }: { review: ProductReview }) {
         {review.body}
       </p>
       {review.images && review.images.length > 0 ? (
-        <div className="mt-3 flex flex-wrap gap-2">
-          {review.images.map((src, index) => (
-            <a
-              key={src}
-              href={src}
-              target="_blank"
-              rel="noopener"
-              aria-label={`Müşteri fotoğrafı ${index + 1}`}
-            >
-              {/* eslint-disable-next-line @next/next/no-img-element */}
-              <img
-                src={src}
-                alt={`${name} tarafından paylaşılan fotoğraf`}
-                loading="lazy"
-                className="h-16 w-16 rounded-xl object-cover lg:h-20 lg:w-20"
-              />
-            </a>
-          ))}
-        </div>
+        <ReviewPhotos images={review.images} name={name} />
       ) : null}
     </article>
   );
