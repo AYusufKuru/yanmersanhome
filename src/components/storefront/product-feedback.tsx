@@ -153,6 +153,18 @@ export function ProductFeedback({
     history.pushState(null, "", "#degerlendirmeler");
   }
 
+  function showLess() {
+    setOpen(false);
+    history.replaceState(
+      null,
+      "",
+      window.location.pathname + window.location.search,
+    );
+    document
+      .getElementById("degerlendirmeler")
+      ?.scrollIntoView({ block: "start" });
+  }
+
   return (
     <section
       id="degerlendirmeler"
@@ -194,7 +206,9 @@ export function ProductFeedback({
           ) : null}
         </div>
       ) : (
-        <div className="mt-4 grid grid-cols-2 items-start gap-3 lg:mt-6 lg:gap-8">
+        <div
+          className={`mt-4 grid items-start gap-3 lg:mt-6 lg:grid-cols-2 lg:gap-8 ${open ? "grid-cols-1 gap-y-6" : "grid-cols-2"}`}
+        >
           <div>
             <p className="text-2xl font-bold tracking-tight text-[#3f2e27] lg:text-4xl">
               {score}
@@ -262,22 +276,48 @@ export function ProductFeedback({
               </p>
               <button
                 type="button"
-                onClick={showAll}
+                onClick={open ? showLess : showAll}
+                aria-expanded={open}
+                aria-controls="tum-yorumlar"
                 className="text-[#8a7b70] hover:text-[#3f2e27]"
               >
-                Tüm Yorumları Gör →
+                {open ? "Daha az göster ↑" : "Tüm Yorumları Gör →"}
               </button>
             </div>
             <div className="mt-3">
               {open ? (
                 reviews.length > 0 ? (
-                  <ul className="space-y-3">
-                    {reviews.map((review) => (
-                      <li key={review.id}>
-                        <ReviewCard review={review} />
-                      </li>
-                    ))}
-                  </ul>
+                  <div>
+                    <div className="relative">
+                      {/* A fixed-height scroll box keeps long review lists from
+                        stretching the page; tabIndex lets keyboards scroll it. */}
+                      <ul
+                        id="tum-yorumlar"
+                        tabIndex={0}
+                        aria-label={`Tüm yorumlar (${reviews.length})`}
+                        className="max-h-[26rem] space-y-3 overflow-y-auto overscroll-contain rounded-xl pr-1.5 pb-6 [scrollbar-color:#cdbfb1_transparent] [scrollbar-width:thin] focus-visible:ring-2 focus-visible:ring-[#3f2e27] focus-visible:outline-none lg:max-h-[34rem]"
+                      >
+                        {reviews.map((review) => (
+                          <li key={review.id}>
+                            <ReviewCard review={review} />
+                          </li>
+                        ))}
+                      </ul>
+                      {reviews.length > 2 ? (
+                        <div
+                          aria-hidden="true"
+                          className="pointer-events-none absolute inset-x-0 bottom-0 h-8 bg-gradient-to-t from-background to-transparent"
+                        />
+                      ) : null}
+                    </div>
+                    <button
+                      type="button"
+                      onClick={showLess}
+                      className="mt-3 w-full rounded-full border border-[#d9ccbf] py-2 text-xs font-medium text-[#3f2e27] hover:bg-[#f4efe8] lg:text-sm"
+                    >
+                      Yorumları kapat ↑
+                    </button>
+                  </div>
                 ) : (
                   <p className="rounded-2xl bg-[#f4efe8] p-4 text-sm text-[#8a7b70]">
                     Henüz değerlendirme yok.
