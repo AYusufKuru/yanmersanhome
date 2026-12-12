@@ -57,7 +57,7 @@ export default async function AboutPage() {
         </li>
         <li>
           Siparişler Türkiye içine kargoyla gönderilir; kargoya verildikten
-          sonra teslimat genellikle 3–10 iş günü sürer.
+          sonra teslimat genellikle 1–3 iş günü sürer.
         </li>
         <li>
           Standart ölçüyle gönderilen ürünlerde 14 gün cayma hakkınız vardır;

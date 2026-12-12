@@ -9,3 +9,8 @@ export const seller = {
   phoneHref: "tel:+905462179248",
   instagram: "yanmersanhome",
 };
+
+/** Opens a WhatsApp chat with the store's number, with a short greeting. */
+export const whatsappLink = `https://wa.me/${seller.phoneHref.replace(/\D/g, "")}?text=${encodeURIComponent(
+  "Merhaba, yanmersanhome.com üzerinden yazıyorum.",
+)}`;

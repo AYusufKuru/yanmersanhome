@@ -154,14 +154,13 @@ export function ProductNotes({
           </svg>
         }
       >
-        Türkiye içi teslimat, kargoya verildikten sonra genellikle 3 ile 10 iş
+        Türkiye içi teslimat, kargoya verildikten sonra genellikle 1 ile 3 iş
         günü sürer.{" "}
         {personalised
           ? "Bu ürün adınız veya kişisel bilginizle size özel üretildiği için, özel ölçülü ürünlerde olduğu gibi cayma hakkı yoktur; ayıplı ürün haklarınız saklıdır."
           : "Standart ölçüyle stoktan gönderilen üründe teslimattan itibaren 14 gün cayma hakkınız vardır; kendi ölçünüzle size özel kesilen üründe cayma hakkı yoktur."}{" "}
-        Ayıplı veya hasarlı
-        ürünü fotoğrafla bildirdiğinizde onarım, değişim, bedel indirimi ya da
-        iade seçeneklerinden birini seçebilirsiniz.{" "}
+        Ayıplı veya hasarlı ürünü fotoğrafla bildirdiğinizde onarım, değişim,
+        bedel indirimi ya da iade seçeneklerinden birini seçebilirsiniz.{" "}
         <Link href="/teslimat-iade" className="text-coffee underline">
           Teslimat ve iade şartları
         </Link>

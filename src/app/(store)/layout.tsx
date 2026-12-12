@@ -3,6 +3,7 @@ import { CookieConsent } from "@/components/storefront/cookie-consent";
 import { Footer } from "@/components/storefront/footer";
 import { Header } from "@/components/storefront/header";
 import { SiteBackButton } from "@/components/storefront/site-back-button";
+import { WhatsAppButton } from "@/components/storefront/whatsapp-button";
 import { getCustomer } from "@/lib/account";
 import { consentCookieName, parseConsent } from "@/lib/analytics";
 import { getCartView } from "@/lib/cart";
@@ -34,6 +35,7 @@ export default async function StoreLayout({ children }: LayoutProps<"/">) {
         {children}
       </main>
       <Footer categories={categories} />
+      <WhatsAppButton />
       <CookieConsent initial={consent} />
     </div>
   );

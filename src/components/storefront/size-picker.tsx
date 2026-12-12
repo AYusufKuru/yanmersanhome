@@ -228,7 +228,7 @@ export function SizePicker({
       ) : null}
       {stock > 0 ? (
         <p className="mt-2 text-xs text-[#6f6259] lg:text-sm">
-          Kargoya verildikten sonra genellikle 3–10 iş gününde teslim edilir.
+          Kargoya verildikten sonra genellikle 1–3 iş gününde teslim edilir.
         </p>
       ) : null}
       {offerLabels.length > 0 ? (

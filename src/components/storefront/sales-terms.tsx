@@ -36,7 +36,7 @@ export function SalesTerms({ profile }: { profile: SellerProfile }) {
       <p>
         Sipariş, ödeme onaylandıktan sonra hazırlanır ve sipariş formundaki
         adrese kargo ile gönderilir. Kargoya teslimden sonra teslimat genellikle
-        3 ile 10 iş günü sürer; her durumda sipariş tarihinden itibaren yasal
+        1 ile 3 iş günü sürer; her durumda sipariş tarihinden itibaren yasal
         süre olan 30 günü aşmaz. Bu süre aşılırsa sözleşmeyi feshedebilirsiniz.
         Adreste bulunulamadığı için satıcıya dönen gönderinin yeniden gönderim
         bedeli alıcıya aittir.

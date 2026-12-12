@@ -119,7 +119,7 @@ export default async function CheckoutPage() {
       </dl>
       <p className="mt-1 text-xs text-muted">
         Fiyatlar Türk lirasıdır ve KDV dahildir. Kargoya verildikten sonra
-        teslimat genellikle 3–10 iş günü sürer.
+        teslimat genellikle 1–3 iş günü sürer.
       </p>
     </div>
   );
