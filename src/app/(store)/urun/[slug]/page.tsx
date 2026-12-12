@@ -537,7 +537,6 @@ export default async function ProductPage({ params }: ProductPageProps) {
         questionCount={product.questionCount}
         ratingAverage={product.ratingAverage}
         counts={counts}
-        image={product.image}
       />
       {related.length > 0 ? (
         <section className="mt-14 border-t border-line pt-10">

@@ -67,13 +67,7 @@ export type ProductFact = {
   value: string;
 };
 
-function ReviewCard({
-  review,
-  image,
-}: {
-  review: ProductReview;
-  image?: string | null;
-}) {
+function ReviewCard({ review }: { review: ProductReview }) {
   const name = formatPersonName(review.user.name);
   const initial = name.charAt(0).toLocaleUpperCase("tr-TR");
   return (
@@ -123,13 +117,6 @@ function ReviewCard({
             </a>
           ))}
         </div>
-      ) : image ? (
-        // eslint-disable-next-line @next/next/no-img-element
-        <img
-          src={image}
-          alt=""
-          className="mt-3 h-16 w-16 rounded-xl object-cover"
-        />
       ) : null}
     </article>
   );
@@ -146,7 +133,6 @@ export function ProductFeedback({
   questionCount,
   ratingAverage,
   counts,
-  image,
 }: {
   slug: string;
   signedIn: boolean;
@@ -158,7 +144,6 @@ export function ProductFeedback({
   questionCount: number;
   ratingAverage: number | null;
   counts: RatingCounts;
-  image?: string | null;
 }) {
   const [index, setIndex] = useState(0);
   const [open, setOpen] = useState(false);
@@ -306,7 +291,7 @@ export function ProductFeedback({
                   <ul className="space-y-3">
                     {reviews.map((review) => (
                       <li key={review.id}>
-                        <ReviewCard review={review} image={image} />
+                        <ReviewCard review={review} />
                       </li>
                     ))}
                   </ul>
@@ -316,7 +301,7 @@ export function ProductFeedback({
                   </p>
                 )
               ) : current ? (
-                <ReviewCard review={current} image={image} />
+                <ReviewCard review={current} />
               ) : (
                 <p className="rounded-2xl bg-[#f4efe8] p-4 text-sm text-[#8a7b70]">
                   Henüz değerlendirme yok.
