@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { FilterTabs, PageHeader, Panel } from "@/components/admin/admin-ui";
 import { ConfirmDelete } from "@/components/admin/confirm-delete";
+import { ReviewImportForm } from "@/components/admin/review-import-form";
 import { requireAdmin } from "@/lib/auth";
 import { prisma } from "@/lib/db";
 import { formatDate } from "@/lib/format";
@@ -56,9 +57,19 @@ export default async function AdminFeedbackPage({
             rating: true,
             body: true,
             createdAt: true,
+            authorName: true,
+            source: true,
             product,
             user: author,
           },
+        })
+      : [];
+  const products =
+    tab === ""
+      ? await prisma.product.findMany({
+          where: { status: { not: "ARCHIVED" } },
+          orderBy: { name: "asc" },
+          select: { id: true, name: true },
         })
       : [];
   const questions =
@@ -92,7 +103,7 @@ export default async function AdminFeedbackPage({
     <div className="mx-auto w-full max-w-5xl px-4 py-6 sm:px-6 sm:py-8">
       <PageHeader
         title="Yorumlar ve sorular"
-        description="Yalnızca ürünü satın alan üyeler yorum yazabilir. Uygunsuz içeriği silin; soruları buradan cevaplayın."
+        description="Yalnızca ürünü satın alan üyeler yorum yazabilir; başka platformlardaki yorumlarınızı aşağıdan elle ekleyebilirsiniz. Uygunsuz içeriği silin; soruları buradan cevaplayın."
       />
       <FilterTabs
         label="Tür"
@@ -121,6 +132,14 @@ export default async function AdminFeedbackPage({
       ) : null}
 
       {tab === "" ? (
+        <div className="mt-4">
+          <Panel title="Başka platformdan yorum ekle">
+            <ReviewImportForm products={products} />
+          </Panel>
+        </div>
+      ) : null}
+
+      {tab === "" ? (
         reviews.length === 0 ? (
           <Empty text="Henüz yorum yok." />
         ) : (
@@ -132,8 +151,10 @@ export default async function AdminFeedbackPage({
                     <div className="min-w-0">
                       <ProductLink product={review.product} />
                       <p className="mt-0.5 text-xs text-muted">
-                        {review.user.name} · {review.user.email} ·{" "}
-                        {formatDate(review.createdAt)} ·{" "}
+                        {review.user
+                          ? `${review.user.name} · ${review.user.email}`
+                          : `${review.authorName ?? ""} · elle eklendi${review.source ? ` (${review.source})` : ""}`}{" "}
+                        · {formatDate(review.createdAt)} ·{" "}
                         <span aria-label={`${review.rating} yıldız`}>
                           {"★".repeat(review.rating)}
                           {"☆".repeat(5 - review.rating)}

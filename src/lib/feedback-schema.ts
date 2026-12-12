@@ -50,3 +50,38 @@ export const answerSchema = z.object({
 export function feedbackIssue(error: z.ZodError) {
   return error.issues[0]?.message ?? "Bilgiler geçersiz.";
 }
+
+/** A review the admin copies in by hand from another platform. */
+export const importedReviewSchema = z.object({
+  productId: z.string().trim().min(1, { error: "Ürün seçin." }).max(64),
+  authorName: z
+    .string()
+    .trim()
+    .min(2, { error: "Yazan kişinin adını yazın." })
+    .max(60, { error: "Ad en fazla 60 karakter olmalı." }),
+  source: z
+    .string()
+    .trim()
+    .max(40, { error: "Platform adı en fazla 40 karakter olmalı." })
+    .transform((value) => (value === "" ? null : value)),
+  rating: reviewSchema.shape.rating,
+  body: z
+    .string()
+    .trim()
+    .min(2, { error: "Yorum en az 2 karakter olmalı." })
+    .max(2000, { error: "Yorum en fazla 2000 karakter olmalı." }),
+  // The date it was written on the other platform; empty means today.
+  date: z
+    .string()
+    .trim()
+    .refine((value) => value === "" || /^\d{4}-\d{2}-\d{2}$/.test(value), {
+      error: "Tarih geçersiz.",
+    })
+    .transform((value) => (value === "" ? null : new Date(`${value}T12:00:00`)))
+    .refine(
+      (value) =>
+        value === null ||
+        (!Number.isNaN(value.getTime()) && value.getTime() <= Date.now()),
+      { error: "Tarih bugünden ileri olamaz." },
+    ),
+});

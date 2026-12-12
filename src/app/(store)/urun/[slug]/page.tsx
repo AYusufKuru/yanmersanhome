@@ -24,7 +24,11 @@ import { getSellerProfile } from "@/lib/legal-identity";
 import { getAdmin } from "@/lib/auth";
 import { categoryLabel, getActiveProduct } from "@/lib/catalog";
 import { buildDescription, clipDescription, pageMetadata } from "@/lib/seo";
-import { getProductConversation, ratingCounts } from "@/lib/feedback";
+import {
+  getProductConversation,
+  memberRating,
+  ratingCounts,
+} from "@/lib/feedback";
 import {
   offerLabelsForProduct,
   productDemand,
@@ -68,6 +72,10 @@ export async function generateMetadata({
   });
 }
 
+function count(value: number) {
+  return value.toLocaleString("tr-TR");
+}
+
 export default async function ProductPage({ params }: ProductPageProps) {
   const { slug } = await params;
   // Test payments are not purchases: no "bought in 24h" line while mock.
@@ -82,7 +90,7 @@ export default async function ProductPage({ params }: ProductPageProps) {
   }
 
   const { product, categoryId, related, sizing } = page;
-  const [conversation, offers, buyers, saved, counts, seller, cart] =
+  const [conversation, offers, buyers, saved, counts, seller, cart, members] =
     await Promise.all([
       getProductConversation(product.id, customer?.id ?? null),
       offerLabelsForProduct({ id: product.id, categoryId }),
@@ -91,12 +99,15 @@ export default async function ProductPage({ params }: ProductPageProps) {
       ratingCounts(product.id),
       getSellerProfile(),
       getCartView(),
+      memberRating(product.id),
     ]);
   // Other shoppers only: the visitor's own cart or wishlist is not "demand".
   const demand = await productDemand(product.id, {
     inCart: cart.lines.some((line) => line.productId === product.id),
     inWishlist: saved,
   });
+  const externalWishlists = product.external?.wishlists ?? 0;
+  const externalCarts = product.external?.carts ?? 0;
   // Same rule as checkout: the threshold applies after discounts.
   const spentAfter = Math.max(cart.subtotal - cart.discount, 0) + product.price;
   const shippingNote =
@@ -228,12 +239,14 @@ export default async function ProductPage({ params }: ProductPageProps) {
             ...shippingDetails,
             hasMerchantReturnPolicy: returnPolicy,
           },
-          ...(product.reviewCount > 0 && product.ratingAverage !== null
+          // Members' reviews only: Google disallows marking up reviews
+          // copied in from other sites.
+          ...(members
             ? {
                 aggregateRating: {
                   "@type": "AggregateRating",
-                  ratingValue: product.ratingAverage.toFixed(1),
-                  reviewCount: product.reviewCount,
+                  ratingValue: members.average.toFixed(1),
+                  reviewCount: members.count,
                   bestRating: 5,
                   worstRating: 1,
                 },
@@ -321,7 +334,11 @@ export default async function ProductPage({ params }: ProductPageProps) {
               </ul>
             ) : null}
           </div>
-          {score || demand.wishlists > 0 || demand.carts > 0 ? (
+          {score ||
+          demand.wishlists > 0 ||
+          demand.carts > 0 ||
+          externalWishlists > 0 ||
+          externalCarts > 0 ? (
             <p className="mt-2 flex flex-wrap items-center gap-2 text-sm text-[#3f2e27] lg:mt-2">
               {/* Empty stars read as "nobody bought this": only real reviews. */}
               {score ? (
@@ -370,6 +387,42 @@ export default async function ProductPage({ params }: ProductPageProps) {
                     />
                   </svg>
                   {demand.carts} kişinin sepetinde
+                </span>
+              ) : null}
+              {/* Copied from another platform: always named, never merged. */}
+              {product.external && externalWishlists > 0 ? (
+                <span className="inline-flex items-center gap-1.5 rounded-full bg-[#f3e6d6] px-2.5 py-1 text-xs font-semibold whitespace-nowrap text-[#5c4336]">
+                  <svg
+                    viewBox="0 0 24 24"
+                    className="h-3.5 w-3.5 text-[#8c6239]"
+                    aria-hidden
+                  >
+                    <path
+                      d="M12 20s-7-4.4-7-10a4 4 0 0 1 7-2.6A4 4 0 0 1 19 10c0 5.6-7 10-7 10z"
+                      fill="currentColor"
+                    />
+                  </svg>
+                  {count(externalWishlists)} kişinin favorisinde (
+                  {product.external.source})
+                </span>
+              ) : null}
+              {product.external && externalCarts > 0 ? (
+                <span className="inline-flex items-center gap-1.5 rounded-full bg-[#f3e6d6] px-2.5 py-1 text-xs font-semibold whitespace-nowrap text-[#5c4336]">
+                  <svg
+                    viewBox="0 0 24 24"
+                    className="h-3.5 w-3.5 text-[#8c6239]"
+                    aria-hidden
+                  >
+                    <path
+                      d="M6 8h12l-1 12H7L6 8zm3 0a3 3 0 0 1 6 0"
+                      fill="none"
+                      stroke="currentColor"
+                      strokeWidth="1.9"
+                      strokeLinejoin="round"
+                    />
+                  </svg>
+                  {count(externalCarts)} kişinin sepetinde (
+                  {product.external.source})
                 </span>
               ) : null}
             </p>

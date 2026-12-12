@@ -42,6 +42,7 @@ export type ProductFormValues = {
   areaIncrease: string;
   areaDecrease: string;
   price: string;
+  compareAtPrice: string;
   sku: string;
   stock: number;
   status: "DRAFT" | "ACTIVE" | "ARCHIVED";
@@ -49,6 +50,9 @@ export type ProductFormValues = {
   categoryId: string;
   seoTitle: string;
   seoDescription: string;
+  externalSource: string;
+  externalCarts: string;
+  externalWishlists: string;
   images: { id: string; url: string; alt: string }[];
 };
 
@@ -550,10 +554,7 @@ export function ProductForm({
                 ))}
               </select>
             </Label>
-            <Label
-              text="Satış fiyatı"
-              hint="İndirim etiketi elle girilmez: fiyatı düşürünce son 30 günün en düşük fiyatı üstü çizili gösterilir."
-            >
+            <Label text="Satış fiyatı" hint="Müşterinin ödeyeceği fiyat.">
               <Input
                 name="price"
                 required
@@ -563,6 +564,52 @@ export function ProductForm({
                 placeholder="1890,00"
               />
             </Label>
+            <Label
+              text="İndirimsiz fiyat (isteğe bağlı)"
+              hint="Satış fiyatından yüksek yazarsanız üstü çizili gösterilir ve ürün indirimli görünür. Boş bırakırsanız fiyatı düşürdüğünüzde son 30 günün en düşük fiyatı kullanılır."
+            >
+              <Input
+                name="compareAtPrice"
+                inputMode="decimal"
+                prefix="₺"
+                defaultValue={values.compareAtPrice}
+                placeholder="2490,00"
+              />
+            </Label>
+            <fieldset className="grid gap-1.5 text-sm text-espresso">
+              <legend className="mb-1.5 font-medium">
+                Başka platformdaki ilgi (isteğe bağlı)
+              </legend>
+              <div className="grid gap-3 sm:grid-cols-3">
+                <Input
+                  name="externalSource"
+                  aria-label="Platform adı"
+                  defaultValue={values.externalSource}
+                  placeholder="Platform, ör. Trendyol"
+                />
+                <Input
+                  name="externalWishlists"
+                  type="number"
+                  min={0}
+                  suffix="favori"
+                  aria-label="Favorisindeki kişi sayısı"
+                  defaultValue={values.externalWishlists}
+                />
+                <Input
+                  name="externalCarts"
+                  type="number"
+                  min={0}
+                  suffix="sepet"
+                  aria-label="Sepetindeki kişi sayısı"
+                  defaultValue={values.externalCarts}
+                />
+              </div>
+              <span className="text-xs leading-5 text-muted">
+                Ürün sayfasında platform adıyla gösterilir: “120 kişinin
+                favorisinde (Trendyol)”. Güncel sayıyı istediğiniz sıklıkta
+                yazabilirsiniz; boş ya da 0 olan rozet görünmez.
+              </span>
+            </fieldset>
             <div className="grid grid-cols-[1fr_6.5rem] gap-3">
               <Label text="Stok kodu">
                 <Input name="sku" required defaultValue={values.sku} />

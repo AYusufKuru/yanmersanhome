@@ -207,10 +207,10 @@ export function SizePicker({
         </p>
       </div>
       {shippingNote ? (
-        <p className="mt-2.5 flex items-center gap-1.5 text-xs text-[#5c4336] lg:text-sm">
+        <p className="mt-3 flex items-center gap-2.5 rounded-xl border border-[#b9d8b4] bg-[#eaf5e7] px-3.5 py-2.5 text-sm font-semibold text-[#24582b] lg:text-[15px]">
           <svg
             viewBox="0 0 24 24"
-            className="h-4 w-4 shrink-0 text-[#8c6239]"
+            className="h-6 w-6 shrink-0 text-[#2f7a37]"
             aria-hidden
           >
             <path

@@ -153,40 +153,44 @@ model Category {
 }
 
 model Product {
-  id             String            @id @default(cuid())
-  slug           String            @unique
-  name           String
-  summary        String            @default("")
-  description    String            @default("")
-  details        String            @default("")
-  price          Decimal           @db.Decimal(12, 2)
-  compareAtPrice Decimal?          @db.Decimal(12, 2)
-  sku            String            @unique
-  stock          Int               @default(0)
-  defaultWidth   Int               @default(0)
-  defaultHeight  Int               @default(0)
-  areaIncrease   Decimal           @default(0) @db.Decimal(12, 2)
-  areaDecrease   Decimal           @default(0) @db.Decimal(12, 2)
-  status         ProductStatus     @default(DRAFT)
-  featured       Boolean           @default(false)
-  categoryId     String
-  category       Category          @relation(fields: [categoryId], references: [id], onDelete: Restrict)
-  seoTitle       String?
-  seoDescription String?
-  images         ProductImage[]
-  sizes          ProductSize[]
-  cartItems      CartItem[]
-  orderItems     OrderItem[]
-  reviews        Review[]
-  questions      ProductQuestion[]
-  offers         OfferProduct[]
-  wishlistItems  WishlistItem[]
-  stockAlerts    StockAlert[]
+  id                String            @id @default(cuid())
+  slug              String            @unique
+  name              String
+  summary           String            @default("")
+  description       String            @default("")
+  details           String            @default("")
+  price             Decimal           @db.Decimal(12, 2)
+  compareAtPrice    Decimal?          @db.Decimal(12, 2)
+  // Counts the admin copies from another platform, always shown with its name.
+  externalSource    String?
+  externalCarts     Int?
+  externalWishlists Int?
+  sku               String            @unique
+  stock             Int               @default(0)
+  defaultWidth      Int               @default(0)
+  defaultHeight     Int               @default(0)
+  areaIncrease      Decimal           @default(0) @db.Decimal(12, 2)
+  areaDecrease      Decimal           @default(0) @db.Decimal(12, 2)
+  status            ProductStatus     @default(DRAFT)
+  featured          Boolean           @default(false)
+  categoryId        String
+  category          Category          @relation(fields: [categoryId], references: [id], onDelete: Restrict)
+  seoTitle          String?
+  seoDescription    String?
+  images            ProductImage[]
+  sizes             ProductSize[]
+  cartItems         CartItem[]
+  orderItems        OrderItem[]
+  reviews           Review[]
+  questions         ProductQuestion[]
+  offers            OfferProduct[]
+  wishlistItems     WishlistItem[]
+  stockAlerts       StockAlert[]
   /// Every price the product has had. The storefront's old price is the
   /// lowest price of the 30 days before the current one, never typed in.
-  priceHistory   ProductPrice[]
-  createdAt      DateTime          @default(now())
-  updatedAt      DateTime          @updatedAt
+  priceHistory      ProductPrice[]
+  createdAt         DateTime          @default(now())
+  updatedAt         DateTime          @updatedAt
 
   @@index([categoryId])
   @@index([status, featured])
@@ -204,15 +208,20 @@ model ProductPrice {
 }
 
 model Review {
-  id        String   @id @default(cuid())
-  productId String
-  product   Product  @relation(fields: [productId], references: [id], onDelete: Cascade)
-  userId    String
-  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
-  rating    Int
-  body      String
-  createdAt DateTime @default(now())
-  updatedAt DateTime @updatedAt
+  id         String   @id @default(cuid())
+  productId  String
+  product    Product  @relation(fields: [productId], references: [id], onDelete: Cascade)
+  // Null for reviews the admin copied in from another platform.
+  userId     String?
+  user       User?    @relation(fields: [userId], references: [id], onDelete: Cascade)
+  // Shown name for copied-in reviews; members show their own name.
+  authorName String?
+  // Platform a copied-in review came from (e.g. "Trendyol").
+  source     String?
+  rating     Int
+  body       String
+  createdAt  DateTime @default(now())
+  updatedAt  DateTime @updatedAt
 
   @@unique([productId, userId])
   @@index([productId, createdAt])

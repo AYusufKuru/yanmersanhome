@@ -25,8 +25,13 @@ export type StoreProduct = {
   description: string;
   details: string;
   price: number;
-  /** Lowest price of the 30 days before the current one, if higher. */
+  /**
+   * Pre-discount price: typed in by the admin, otherwise the lowest price of
+   * the 30 days before the current one, if higher.
+   */
   compareAtPrice: number | null;
+  /** Interest copied from another platform; shown only with its name. */
+  external: { source: string; carts: number; wishlists: number } | null;
   stock: number;
   sku: string;
   featured: boolean;
@@ -53,6 +58,10 @@ type ProductRow = {
   description: string;
   details: string;
   price: { toString(): string };
+  compareAtPrice: { toString(): string } | null;
+  externalSource: string | null;
+  externalCarts: number | null;
+  externalWishlists: number | null;
   stock: number;
   sku: string;
   featured: boolean;
@@ -71,6 +80,10 @@ const productSelect = {
   description: true,
   details: true,
   price: true,
+  compareAtPrice: true,
+  externalSource: true,
+  externalCarts: true,
+  externalWishlists: true,
   stock: true,
   sku: true,
   featured: true,
@@ -108,6 +121,13 @@ function toProduct(
     details: row.details,
     price: money(row.price) ?? 0,
     compareAtPrice,
+    external: row.externalSource
+      ? {
+          source: row.externalSource,
+          carts: row.externalCarts ?? 0,
+          wishlists: row.externalWishlists ?? 0,
+        }
+      : null,
     stock: row.stock,
     sku: row.sku,
     featured: row.featured,
@@ -134,7 +154,17 @@ export function inStockFirst<T extends { stock: number }>(rows: T[]) {
   );
 }
 
-/** Old prices from the recorded history only (see referencePrice). */
+/** The pre-discount price the admin typed in, when it is above the price. */
+function typedCompare(row: ProductRow) {
+  const typed = money(row.compareAtPrice);
+  const price = money(row.price) ?? 0;
+  return typed !== null && typed > price ? typed : null;
+}
+
+/**
+ * Old prices: the one typed in by the admin, otherwise the recorded history
+ * (see referencePrice).
+ */
 async function referencePrices(rows: ProductRow[]) {
   const history = await prisma.productPrice.findMany({
     where: { productId: { in: rows.map((row) => row.id) } },
@@ -150,7 +180,8 @@ async function referencePrices(rows: ProductRow[]) {
   return new Map(
     rows.map((row) => [
       row.id,
-      referencePrice(points.get(row.id) ?? [], money(row.price) ?? 0),
+      typedCompare(row) ??
+        referencePrice(points.get(row.id) ?? [], money(row.price) ?? 0),
     ]),
   );
 }

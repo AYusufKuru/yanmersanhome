@@ -39,6 +39,30 @@ const money = z
     error: "Fiyat geçersiz.",
   });
 
+/** Optional: empty means no typed-in pre-discount price. */
+const optionalMoney = z
+  .string()
+  .trim()
+  .transform((value) => value.replace(/\s/g, "").replace(",", "."))
+  .refine((value) => value === "" || /^\d+(\.\d{1,2})?$/.test(value), {
+    error: "İndirimsiz fiyat geçersiz.",
+  })
+  .transform((value) => (value === "" ? null : Number(value).toFixed(2)))
+  .refine((value) => value === null || Number(value) <= 99_999_999.99, {
+    error: "İndirimsiz fiyat geçersiz.",
+  });
+
+/** Optional whole count copied from another platform; empty means none. */
+const optionalCount = z.preprocess(
+  (value) => (value === null || value === "" ? null : value),
+  z.coerce
+    .number({ error: "Sayı geçersiz." })
+    .int({ error: "Sayı tam sayı olmalı." })
+    .min(0, { error: "Sayı negatif olamaz." })
+    .max(10_000_000, { error: "Sayı çok büyük." })
+    .nullable(),
+);
+
 /** Optional: empty or 0 means the product is sold without a size choice. */
 const centimeters = z.preprocess(
   (value) => (value === null || value === "" ? 0 : value),
@@ -79,6 +103,7 @@ export const productSchema = z
     description: z.string().trim().max(8000),
     details: z.string().trim().max(4000),
     price: money,
+    compareAtPrice: optionalMoney,
     defaultWidth: centimeters,
     defaultHeight: centimeters,
     areaIncrease: areaRate,
@@ -101,7 +126,32 @@ export const productSchema = z
     categoryId: z.string().trim().min(1, { error: "Kategori seçin." }),
     seoTitle: z.string().trim().max(160),
     seoDescription: z.string().trim().max(300),
+    externalSource: z
+      .string()
+      .trim()
+      .max(40, { error: "Platform adı en fazla 40 karakter olmalı." })
+      .transform((value) => (value === "" ? null : value)),
+    externalCarts: optionalCount,
+    externalWishlists: optionalCount,
   })
+  .refine(
+    (value) =>
+      value.externalSource !== null ||
+      (value.externalCarts === null && value.externalWishlists === null),
+    {
+      error: "Sepet/favori sayısı girdiyseniz platform adını da yazın.",
+      path: ["externalSource"],
+    },
+  )
+  .refine(
+    (value) =>
+      value.compareAtPrice === null ||
+      Number(value.compareAtPrice) > Number(value.price),
+    {
+      error: "İndirimsiz fiyat, satış fiyatından yüksek olmalı.",
+      path: ["compareAtPrice"],
+    },
+  )
   .refine(
     (value) => (value.defaultWidth === 0) === (value.defaultHeight === 0),
     {

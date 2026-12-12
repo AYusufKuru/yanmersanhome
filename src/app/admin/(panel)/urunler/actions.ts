@@ -21,6 +21,7 @@ function readProduct(formData: FormData) {
     description: formData.get("description"),
     details: formData.get("details"),
     price: formData.get("price"),
+    compareAtPrice: formData.get("compareAtPrice") ?? "",
     defaultWidth: formData.get("defaultWidth"),
     defaultHeight: formData.get("defaultHeight"),
     areaIncrease: formData.get("areaIncrease"),
@@ -32,6 +33,9 @@ function readProduct(formData: FormData) {
     categoryId: formData.get("categoryId"),
     seoTitle: formData.get("seoTitle"),
     seoDescription: formData.get("seoDescription"),
+    externalSource: formData.get("externalSource") ?? "",
+    externalCarts: formData.get("externalCarts"),
+    externalWishlists: formData.get("externalWishlists"),
   });
   if (!parsed.success) {
     return { error: firstIssue(parsed.error) };
@@ -106,8 +110,8 @@ export async function createProduct(
         description: parsed.data.description,
         details: parsed.data.details,
         price: parsed.data.price,
-        // Old prices come from the price history only (30-day lowest).
-        compareAtPrice: null,
+        // Typed-in pre-discount price; when empty the 30-day history is used.
+        compareAtPrice: parsed.data.compareAtPrice,
         priceHistory: { create: { price: parsed.data.price } },
         sku: parsed.data.sku,
         stock: parsed.data.stock,
@@ -120,6 +124,9 @@ export async function createProduct(
         categoryId: parsed.data.categoryId,
         seoTitle: emptyToNull(parsed.data.seoTitle),
         seoDescription: emptyToNull(parsed.data.seoDescription),
+        externalSource: parsed.data.externalSource,
+        externalCarts: parsed.data.externalCarts,
+        externalWishlists: parsed.data.externalWishlists,
         images: { create: images.plan.add },
       },
     });
@@ -210,7 +217,7 @@ export async function updateProduct(
           description: parsed.data.description,
           details: parsed.data.details,
           price: parsed.data.price,
-          compareAtPrice: null,
+          compareAtPrice: parsed.data.compareAtPrice,
           ...(priceChanged
             ? { priceHistory: { create: { price: parsed.data.price } } }
             : {}),
@@ -225,6 +232,9 @@ export async function updateProduct(
           categoryId: parsed.data.categoryId,
           seoTitle: emptyToNull(parsed.data.seoTitle),
           seoDescription: emptyToNull(parsed.data.seoDescription),
+          externalSource: parsed.data.externalSource,
+          externalCarts: parsed.data.externalCarts,
+          externalWishlists: parsed.data.externalWishlists,
           images: { create: images.plan.add },
           sizes: { deleteMany: {} },
         },

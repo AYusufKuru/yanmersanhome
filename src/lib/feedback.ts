@@ -36,6 +36,22 @@ export async function ratingCounts(productId: string) {
   return counts;
 }
 
+/**
+ * Rating from this store's own members only. Structured data must not mark up
+ * reviews copied in from other platforms.
+ */
+export async function memberRating(productId: string) {
+  const row = await prisma.review.aggregate({
+    where: { productId, userId: { not: null } },
+    _avg: { rating: true },
+    _count: { _all: true },
+  });
+  const average = row._avg.rating;
+  return row._count._all > 0 && average !== null && Number.isFinite(average)
+    ? { average, count: row._count._all }
+    : null;
+}
+
 export async function feedbackStats(productIds: string[]) {
   const stats = new Map<string, ProductFeedback>();
   if (productIds.length === 0) {
@@ -89,6 +105,8 @@ export async function getProductConversation(
         rating: true,
         body: true,
         createdAt: true,
+        authorName: true,
+        source: true,
         user: { select: { name: true } },
       },
     }),
@@ -133,9 +151,11 @@ export async function getProductConversation(
   ]);
 
   return {
-    reviews: reviews.map((review) => ({
+    reviews: reviews.map(({ authorName, source, user, ...review }) => ({
       ...review,
-      user: { name: publicName(review.user.name) },
+      source,
+      // Copied-in reviews carry the name as written on the other platform.
+      user: { name: user ? publicName(user.name) : (authorName ?? "") },
     })),
     ownReview,
     questions: questions.map((question) => ({

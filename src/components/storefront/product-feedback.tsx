@@ -8,10 +8,7 @@ import {
   QuestionForm,
   ReviewForm,
 } from "@/components/storefront/feedback-forms";
-import {
-  formatRating,
-  StarRow,
-} from "@/components/storefront/rating-summary";
+import { formatRating, StarRow } from "@/components/storefront/rating-summary";
 import type { RatingCounts } from "@/lib/feedback";
 import { formatPersonName } from "@/lib/format";
 
@@ -23,6 +20,8 @@ export type ProductReview = {
   body: string;
   createdAt: Date;
   user: Author;
+  /** Platform a copied-in review came from; null for member reviews. */
+  source?: string | null;
 };
 
 export type ProductQuestionItem = {
@@ -85,9 +84,16 @@ function ReviewCard({
           <div className="min-w-0">
             {/* No "verified buyer" mark: reviews do not require a purchase. */}
             <p className="text-sm font-semibold text-[#3f2e27]">{name}</p>
+            {review.source ? (
+              <p className="text-xs text-[#8a7b70]">
+                {review.source} üzerinden
+              </p>
+            ) : null}
           </div>
         </div>
-        <p className="shrink-0 text-xs text-[#8a7b70]">{day(review.createdAt)}</p>
+        <p className="shrink-0 text-xs text-[#8a7b70]">
+          {day(review.createdAt)}
+        </p>
       </div>
       <div className="mt-2">
         <StarRow value={review.rating} tone="gold" />
@@ -162,13 +168,17 @@ export function ProductFeedback({
       id="degerlendirmeler"
       className="mt-8 scroll-mt-28 border-t border-[#eadfd3] pt-5 lg:mt-12 lg:pt-8"
     >
-      <h2 className="text-lg font-bold text-[#3f2e27] lg:text-2xl">Müşteri Yorumları</h2>
+      <h2 className="text-lg font-bold text-[#3f2e27] lg:text-2xl">
+        Müşteri Yorumları
+      </h2>
       {reviewCount === 0 ? (
         // No reviews yet: one inviting line instead of a big "0,0" with empty
         // bars, which reads as "nobody bought this".
         <div className="mt-3 lg:mt-4">
           <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl bg-[#f4efe8] px-4 py-3">
-            <p className="text-sm text-[#3f2e27]">Bu ürünü ilk siz değerlendirin.</p>
+            <p className="text-sm text-[#3f2e27]">
+              Bu ürünü ilk siz değerlendirin.
+            </p>
             {!open ? (
               <button
                 type="button"
@@ -216,10 +226,11 @@ export function ProductFeedback({
                     ? Math.round((counts[star] / reviewCount) * 100)
                     : 0;
                 return (
-                  <li key={star} className="grid grid-cols-[3.1rem_1fr_1.8rem] items-center gap-1.5 text-[10px] text-[#3f2e27] lg:grid-cols-[4.5rem_1fr_2.5rem] lg:gap-3 lg:text-sm">
-                    <span>
-                      {star} Yıldız
-                    </span>
+                  <li
+                    key={star}
+                    className="grid grid-cols-[3.1rem_1fr_1.8rem] items-center gap-1.5 text-[10px] text-[#3f2e27] lg:grid-cols-[4.5rem_1fr_2.5rem] lg:gap-3 lg:text-sm"
+                  >
+                    <span>{star} Yıldız</span>
                     <span className="h-1.5 overflow-hidden rounded-full bg-[#eadfd3]">
                       <span
                         className="block h-full rounded-full bg-[#3a2a22]"
@@ -242,8 +253,20 @@ export function ProductFeedback({
                     stroke="currentColor"
                     strokeWidth="1.6"
                   />
-                  <circle cx="12" cy="13" r="2.2" fill="none" stroke="currentColor" strokeWidth="1.6" />
-                  <path d="M9 8.5 10.2 6h3.6L15 8.5" fill="none" stroke="currentColor" strokeWidth="1.6" />
+                  <circle
+                    cx="12"
+                    cy="13"
+                    r="2.2"
+                    fill="none"
+                    stroke="currentColor"
+                    strokeWidth="1.6"
+                  />
+                  <path
+                    d="M9 8.5 10.2 6h3.6L15 8.5"
+                    fill="none"
+                    stroke="currentColor"
+                    strokeWidth="1.6"
+                  />
                 </svg>
                 Yorumlar ({reviewCount})
               </p>
@@ -320,83 +343,86 @@ export function ProductFeedback({
       )}
 
       {open ? (
-        <div id="soru-cevap" className="mt-8 scroll-mt-28 border-t border-line pt-6">
-            <h3 className="text-lg font-semibold text-espresso">
-              Soru-Cevap ({questionCount})
-            </h3>
-        {signedIn ? (
-          <QuestionForm key={questions.length} slug={slug} />
-        ) : (
-          <MemberPrompt text="Soru sormak için üye girişi gerekli." />
-        )}
-        {questions.length > 0 ? (
-          <ul className="mt-8 space-y-8">
-            {questions.map((question) => (
-              <li key={question.id} className="border-t border-line pt-6">
-                <p className="text-sm text-muted">
-                  {formatPersonName(question.user.name)} ·{" "}
-                  {day(question.createdAt)}
-                </p>
-                <p className="mt-2 max-w-2xl text-base leading-7 whitespace-pre-line text-espresso">
-                  {question.body}
-                </p>
-                {question.mine ? (
-                  <OwnQuestion
-                    key={question.body}
-                    slug={slug}
-                    questionId={question.id}
-                    initialBody={question.body}
-                  />
-                ) : null}
-                {question.answers.length > 0 ? (
-                  <ul className="mt-4 space-y-4 border-l border-line pl-4">
-                    {question.answers.map((answer) => (
-                      <li key={answer.id}>
-                        <p className="text-sm text-muted">
-                          {formatPersonName(answer.user.name)}
-                          {answer.fromAdmin ? " · Satıcı" : ""} ·{" "}
-                          {day(answer.createdAt)}
-                        </p>
-                        <p className="mt-1 max-w-2xl text-base leading-7 whitespace-pre-line text-espresso/80">
-                          {answer.body}
-                        </p>
-                        {answer.replies.length > 0 ? (
-                          <ul className="mt-3 space-y-3 border-l border-line pl-4">
-                            {answer.replies.map((reply) => (
-                              <li key={reply.id}>
-                                <p className="text-sm text-muted">
-                                  {formatPersonName(reply.user.name)} ·{" "}
-                                  {day(reply.createdAt)}
-                                </p>
-                                <p className="mt-1 max-w-2xl text-base leading-7 whitespace-pre-line text-espresso/80">
-                                  {reply.body}
-                                </p>
-                              </li>
-                            ))}
-                          </ul>
-                        ) : null}
-                        {question.mine && answer.fromAdmin ? (
-                          <AnswerForm
-                            slug={slug}
-                            questionId={question.id}
-                            parentId={answer.id}
-                            label="Yanıtla"
-                            fieldLabel="Yanıtın"
-                          />
-                        ) : null}
-                      </li>
-                    ))}
-                  </ul>
-                ) : null}
-                {isAdmin ? (
-                  <AnswerForm slug={slug} questionId={question.id} />
-                ) : null}
-              </li>
-            ))}
-          </ul>
-        ) : (
-          <p className="mt-6 text-base text-espresso/70">Henüz soru yok.</p>
-        )}
+        <div
+          id="soru-cevap"
+          className="mt-8 scroll-mt-28 border-t border-line pt-6"
+        >
+          <h3 className="text-lg font-semibold text-espresso">
+            Soru-Cevap ({questionCount})
+          </h3>
+          {signedIn ? (
+            <QuestionForm key={questions.length} slug={slug} />
+          ) : (
+            <MemberPrompt text="Soru sormak için üye girişi gerekli." />
+          )}
+          {questions.length > 0 ? (
+            <ul className="mt-8 space-y-8">
+              {questions.map((question) => (
+                <li key={question.id} className="border-t border-line pt-6">
+                  <p className="text-sm text-muted">
+                    {formatPersonName(question.user.name)} ·{" "}
+                    {day(question.createdAt)}
+                  </p>
+                  <p className="mt-2 max-w-2xl text-base leading-7 whitespace-pre-line text-espresso">
+                    {question.body}
+                  </p>
+                  {question.mine ? (
+                    <OwnQuestion
+                      key={question.body}
+                      slug={slug}
+                      questionId={question.id}
+                      initialBody={question.body}
+                    />
+                  ) : null}
+                  {question.answers.length > 0 ? (
+                    <ul className="mt-4 space-y-4 border-l border-line pl-4">
+                      {question.answers.map((answer) => (
+                        <li key={answer.id}>
+                          <p className="text-sm text-muted">
+                            {formatPersonName(answer.user.name)}
+                            {answer.fromAdmin ? " · Satıcı" : ""} ·{" "}
+                            {day(answer.createdAt)}
+                          </p>
+                          <p className="mt-1 max-w-2xl text-base leading-7 whitespace-pre-line text-espresso/80">
+                            {answer.body}
+                          </p>
+                          {answer.replies.length > 0 ? (
+                            <ul className="mt-3 space-y-3 border-l border-line pl-4">
+                              {answer.replies.map((reply) => (
+                                <li key={reply.id}>
+                                  <p className="text-sm text-muted">
+                                    {formatPersonName(reply.user.name)} ·{" "}
+                                    {day(reply.createdAt)}
+                                  </p>
+                                  <p className="mt-1 max-w-2xl text-base leading-7 whitespace-pre-line text-espresso/80">
+                                    {reply.body}
+                                  </p>
+                                </li>
+                              ))}
+                            </ul>
+                          ) : null}
+                          {question.mine && answer.fromAdmin ? (
+                            <AnswerForm
+                              slug={slug}
+                              questionId={question.id}
+                              parentId={answer.id}
+                              label="Yanıtla"
+                              fieldLabel="Yanıtın"
+                            />
+                          ) : null}
+                        </li>
+                      ))}
+                    </ul>
+                  ) : null}
+                  {isAdmin ? (
+                    <AnswerForm slug={slug} questionId={question.id} />
+                  ) : null}
+                </li>
+              ))}
+            </ul>
+          ) : (
+            <p className="mt-6 text-base text-espresso/70">Henüz soru yok.</p>
+          )}
         </div>
       ) : null}
     </section>

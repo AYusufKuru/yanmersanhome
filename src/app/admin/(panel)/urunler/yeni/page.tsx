@@ -38,6 +38,7 @@ export default async function NewProductPage() {
           areaIncrease: "0,00",
           areaDecrease: "0,00",
           price: "",
+          compareAtPrice: "",
           sku: "",
           stock: 0,
           status: "ACTIVE",
@@ -45,6 +46,9 @@ export default async function NewProductPage() {
           categoryId: "",
           seoTitle: "",
           seoDescription: "",
+          externalSource: "",
+          externalCarts: "",
+          externalWishlists: "",
           images: [],
         }}
       />

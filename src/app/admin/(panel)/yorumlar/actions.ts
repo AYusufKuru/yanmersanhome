@@ -6,6 +6,7 @@ import { redirect } from "next/navigation";
 import { z } from "zod";
 import { requireAdmin } from "@/lib/auth";
 import { prisma } from "@/lib/db";
+import { importedReviewSchema } from "@/lib/feedback-schema";
 import { notifyQuestionAnswered } from "@/lib/notify-mail";
 
 const id = z.string().trim().min(1).max(64);
@@ -22,6 +23,46 @@ function refresh(slug: string | undefined) {
   if (slug) {
     revalidatePath(`/urun/${slug}`);
   }
+}
+
+export type AddReviewState = { error?: string; ok?: boolean };
+
+/** Adds a review the admin copied in by hand from another platform. */
+export async function addImportedReview(
+  _state: AddReviewState,
+  formData: FormData,
+): Promise<AddReviewState> {
+  await requireAdmin();
+  const parsed = importedReviewSchema.safeParse({
+    productId: formData.get("productId") ?? "",
+    authorName: formData.get("authorName") ?? "",
+    source: formData.get("source") ?? "",
+    rating: formData.get("rating"),
+    body: formData.get("body") ?? "",
+    date: formData.get("date") ?? "",
+  });
+  if (!parsed.success) {
+    return { error: parsed.error.issues[0]?.message ?? "Bilgiler geçersiz." };
+  }
+  const product = await prisma.product.findUnique({
+    where: { id: parsed.data.productId },
+    select: { slug: true },
+  });
+  if (!product) {
+    return { error: "Ürün bulunamadı." };
+  }
+  await prisma.review.create({
+    data: {
+      productId: parsed.data.productId,
+      authorName: parsed.data.authorName,
+      source: parsed.data.source,
+      rating: parsed.data.rating,
+      body: parsed.data.body,
+      ...(parsed.data.date ? { createdAt: parsed.data.date } : {}),
+    },
+  });
+  refresh(product.slug);
+  return { ok: true };
 }
 
 export async function deleteReview(formData: FormData) {

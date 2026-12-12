@@ -73,6 +73,9 @@ export default async function EditProductPage({
           areaIncrease: moneyInput(product.areaIncrease),
           areaDecrease: moneyInput(product.areaDecrease),
           price: moneyInput(product.price),
+          compareAtPrice: product.compareAtPrice
+            ? moneyInput(product.compareAtPrice)
+            : "",
           sku: product.sku,
           stock: product.stock,
           status: product.status,
@@ -80,6 +83,9 @@ export default async function EditProductPage({
           categoryId: product.categoryId,
           seoTitle: product.seoTitle ?? "",
           seoDescription: product.seoDescription ?? "",
+          externalSource: product.externalSource ?? "",
+          externalCarts: product.externalCarts?.toString() ?? "",
+          externalWishlists: product.externalWishlists?.toString() ?? "",
           images: product.images.map((image) => ({
             id: image.id,
             url: image.url,
