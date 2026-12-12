@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import Link from "next/link";
 import { notFound } from "next/navigation";
 import { BackButton } from "@/components/storefront/back-button";
 import { ProductGallery } from "@/components/storefront/product-gallery";
@@ -188,6 +189,10 @@ export default async function ProductPage({ params }: ProductPageProps) {
         returnFees: "https://schema.org/FreeReturn",
       };
   const description = product.summary || product.description || product.name;
+  // Engagement trays point to their landing page (/nisan-tepsisi).
+  const isEngagementTray =
+    product.name.toLocaleLowerCase("tr").includes("nişan") ||
+    product.slug.includes("nisan");
   // The green-tick summary and the long description are often the same
   // text; show it once.
   const sameText = (left: string, right: string) =>
@@ -408,6 +413,14 @@ export default async function ProductPage({ params }: ProductPageProps) {
             description={longDescription}
             personalised={isPersonalised(product.name, product.slug)}
           />
+          {isEngagementTray ? (
+            <p className="mt-4 text-sm text-[#3f2e27]">
+              Diğer modellere bakın:{" "}
+              <Link href="/nisan-tepsisi" className="text-coffee underline">
+                tüm nişan tepsisi ve söz tepsisi modelleri
+              </Link>
+            </p>
+          ) : null}
           <ul
             className={`mt-5 grid grid-cols-2 gap-3 text-center text-[11px] leading-snug text-[#3f2e27] lg:mt-6 lg:gap-4`}
           >

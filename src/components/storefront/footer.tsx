@@ -64,10 +64,13 @@ export function Footer({
           </div>
           <LinkColumn
             title="Bölümler"
-            links={categories.map((category) => ({
-              href: `/kategori/${category.slug}`,
-              label: category.name,
-            }))}
+            links={[
+              ...categories.map((category) => ({
+                href: `/kategori/${category.slug}`,
+                label: category.name,
+              })),
+              { href: "/nisan-tepsisi", label: "Nişan tepsisi" },
+            ]}
           />
           <LinkColumn title="Kurumsal" links={companyLinks} />
           <LinkColumn title="Yasal" links={legalLinks}>
