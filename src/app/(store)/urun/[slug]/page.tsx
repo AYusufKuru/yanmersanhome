@@ -16,6 +16,7 @@ import {
 import { ProductGrid } from "@/components/storefront/product-grid";
 import { StarRow } from "@/components/storefront/rating-summary";
 import { SizePicker } from "@/components/storefront/size-picker";
+import { VariantPicker } from "@/components/storefront/variant-picker";
 import { StockAlertForm } from "@/components/storefront/stock-alert-form";
 import { ViewContent } from "@/components/storefront/track-events";
 import { getCustomer } from "@/lib/account";
@@ -90,7 +91,7 @@ export default async function ProductPage({ params }: ProductPageProps) {
     notFound();
   }
 
-  const { product, categoryId, related, sizing } = page;
+  const { product, categoryId, related, sizing, variants } = page;
   const [conversation, offers, buyers, saved, counts, seller, cart, members] =
     await Promise.all([
       getProductConversation(product.id, customer?.id ?? null),
@@ -450,6 +451,9 @@ export default async function ProductPage({ params }: ProductPageProps) {
                 </span>
               ) : null}
             </p>
+          ) : null}
+          {variants.length > 0 ? (
+            <VariantPicker current={product.slug} variants={variants} />
           ) : null}
           <SizePicker
             formId={`satin-al-${product.slug}`}

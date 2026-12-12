@@ -170,3 +170,14 @@ export function firstIssue(error: z.ZodError) {
 export function emptyToNull(value: string) {
   return value === "" ? null : value;
 }
+
+/** The variant panel: this product's picker label and the products it links. */
+export const variantLinksSchema = z.object({
+  label: z
+    .string()
+    .trim()
+    .max(40, { error: "Varyant adı en fazla 40 karakter olabilir." }),
+  linked: z
+    .array(z.string().trim().min(1).max(40))
+    .max(30, { error: "En fazla 30 ürün bağlanabilir." }),
+});

@@ -4,8 +4,10 @@ import { PageHeader, secondaryButton } from "@/components/admin/admin-ui";
 import { notFound } from "next/navigation";
 import {
   deleteProduct,
+  saveProductVariants,
   updateProduct,
 } from "@/app/admin/(panel)/urunler/actions";
+import { VariantLinksForm } from "@/components/admin/variant-links-form";
 import { ProductForm } from "@/components/admin/product-form";
 import { moneyInput } from "@/lib/admin/labels";
 import { requireAdmin } from "@/lib/auth";
@@ -21,7 +23,7 @@ export default async function EditProductPage({
 }) {
   await requireAdmin();
   const { id } = await params;
-  const [product, categories] = await Promise.all([
+  const [product, categories, others] = await Promise.all([
     prisma.product.findUnique({
       where: { id },
       include: {
@@ -32,10 +34,50 @@ export default async function EditProductPage({
       orderBy: [{ sortOrder: "asc" }, { name: "asc" }],
       select: { id: true, name: true },
     }),
+    prisma.product.findMany({
+      where: { id: { not: id } },
+      orderBy: { name: "asc" },
+      select: {
+        id: true,
+        name: true,
+        sku: true,
+        status: true,
+        categoryId: true,
+        variantGroup: true,
+        variantLabel: true,
+        images: {
+          orderBy: { sortOrder: "asc" },
+          take: 1,
+          select: { url: true },
+        },
+      },
+    }),
   ]);
   if (!product) {
     notFound();
   }
+
+  // Linked products first, then the same category, so the likely matches
+  // are at the top of a long list.
+  const inGroup = (group: string | null) =>
+    product.variantGroup !== null && group === product.variantGroup;
+  const rank = (other: (typeof others)[number]) =>
+    inGroup(other.variantGroup)
+      ? 0
+      : other.categoryId === product.categoryId
+        ? 1
+        : 2;
+  const variantOptions = [...others]
+    .sort((a, b) => rank(a) - rank(b))
+    .map((other) => ({
+      id: other.id,
+      name: other.name,
+      sku: other.sku,
+      image: other.images[0]?.url ?? null,
+      label: other.variantLabel,
+      active: other.status === "ACTIVE",
+      linked: inGroup(other.variantGroup),
+    }));
 
   return (
     <section className="mx-auto w-full max-w-6xl px-4 py-6 sm:py-8 sm:px-6">
@@ -92,6 +134,12 @@ export default async function EditProductPage({
             alt: image.alt,
           })),
         }}
+      />
+      <VariantLinksForm
+        key={product.id}
+        action={saveProductVariants.bind(null, product.id)}
+        label={product.variantLabel ?? ""}
+        options={variantOptions}
       />
     </section>
   );

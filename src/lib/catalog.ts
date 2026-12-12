@@ -414,6 +414,34 @@ async function loadStoreCategory(slug: string) {
 // Deduplicated within one request (layout, metadata and page share it).
 export const getStoreCategory = cache(loadStoreCategory);
 
+export type ProductVariant = {
+  slug: string;
+  label: string;
+  image: string | null;
+  inStock: boolean;
+};
+
+/** Published products of one variant group, in the order they were added. */
+async function productVariants(group: string): Promise<ProductVariant[]> {
+  const rows = await prisma.product.findMany({
+    where: { variantGroup: group, status: "ACTIVE" },
+    orderBy: { createdAt: "asc" },
+    select: {
+      slug: true,
+      name: true,
+      variantLabel: true,
+      stock: true,
+      images: { orderBy: { sortOrder: "asc" }, take: 1, select: { url: true } },
+    },
+  });
+  return rows.map((row) => ({
+    slug: row.slug,
+    label: row.variantLabel || row.name,
+    image: row.images[0]?.url || null,
+    inStock: row.stock > 0,
+  }));
+}
+
 async function loadActiveProduct(slug: string) {
   const row = await prisma.product.findFirst({
     where: { slug, status: "ACTIVE" },
@@ -423,6 +451,7 @@ async function loadActiveProduct(slug: string) {
       defaultHeight: true,
       areaIncrease: true,
       areaDecrease: true,
+      variantGroup: true,
     },
   });
   if (!row) {
@@ -446,9 +475,15 @@ async function loadActiveProduct(slug: string) {
     return null;
   }
 
+  const variants = row.variantGroup
+    ? await productVariants(row.variantGroup)
+    : [];
+
   return {
     product,
     categoryId: row.categoryId,
+    // A lone member (the others unpublished) needs no picker.
+    variants: variants.length > 1 ? variants : [],
     related: listed.slice(1),
     sizing: {
       defaultWidth: row.defaultWidth,

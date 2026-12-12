@@ -3,7 +3,13 @@
 import { revalidatePath } from "next/cache";
 import { redirect, unstable_rethrow } from "next/navigation";
 import { requireAdmin } from "@/lib/auth";
-import { emptyToNull, firstIssue, productSchema } from "@/lib/admin/schema";
+import {
+  emptyToNull,
+  firstIssue,
+  productSchema,
+  variantLinksSchema,
+} from "@/lib/admin/schema";
+import { planVariantGroup } from "@/lib/admin/variant-group";
 import { removeStoredImages, saveUpload } from "@/lib/admin/images";
 import { planImages } from "@/lib/admin/product-images";
 import { isUniqueConflict } from "@/lib/admin/labels";
@@ -285,4 +291,72 @@ export async function deleteProduct(id: string): Promise<FormState> {
   revalidatePath("/admin/urunler");
   revalidatePath("/", "layout");
   redirect(`/admin/urunler?bildirim=silindi&iz=${crypto.randomUUID()}`);
+}
+
+export type VariantState = { error?: string; savedAt?: number };
+
+/** Saves which products are shown as this product's variants. */
+export async function saveProductVariants(
+  id: string,
+  _state: VariantState,
+  formData: FormData,
+): Promise<VariantState> {
+  await requireAdmin();
+  const parsed = variantLinksSchema.safeParse({
+    label: formData.get("variantLabel") ?? "",
+    linked: formData.getAll("linked"),
+  });
+  if (!parsed.success) {
+    return { error: firstIssue(parsed.error) };
+  }
+
+  const [self, linked] = await Promise.all([
+    prisma.product.findUnique({
+      where: { id },
+      select: { id: true, variantGroup: true },
+    }),
+    prisma.product.findMany({
+      where: { id: { in: parsed.data.linked } },
+      select: { id: true, variantGroup: true },
+    }),
+  ]);
+  if (!self) {
+    return { error: "Ürün bulunamadı." };
+  }
+  const plan = planVariantGroup({
+    selfId: self.id,
+    selfGroup: self.variantGroup,
+    linked: linked.map((row) => ({ id: row.id, group: row.variantGroup })),
+    newId: () => crypto.randomUUID(),
+  });
+
+  try {
+    await prisma.$transaction(async (tx) => {
+      await tx.product.update({
+        where: { id },
+        data: {
+          variantLabel: emptyToNull(parsed.data.label),
+          ...(plan.group ? {} : { variantGroup: null }),
+        },
+      });
+      if (plan.group) {
+        await tx.product.updateMany({
+          where: { id: { in: plan.members } },
+          data: { variantGroup: plan.group },
+        });
+        await tx.product.updateMany({
+          where: { variantGroup: plan.group, id: { notIn: plan.members } },
+          data: { variantGroup: null },
+        });
+      }
+    });
+  } catch (error) {
+    unstable_rethrow(error);
+    console.error("Varyantlar kaydedilemedi.");
+    return { error: "Varyantlar kaydedilemedi." };
+  }
+
+  revalidatePath("/admin/urunler");
+  revalidatePath("/", "layout");
+  return { savedAt: Date.now() };
 }

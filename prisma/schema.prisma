@@ -177,6 +177,11 @@ model Product {
   category          Category          @relation(fields: [categoryId], references: [id], onDelete: Restrict)
   seoTitle          String?
   seoDescription    String?
+  /// Products sharing a group are shown on each other's page as variants
+  /// (e.g. the same napkin holder in gold and silver), each its own product.
+  variantGroup      String?
+  /// Short name in the variant picker ("Gold"); the product name if empty.
+  variantLabel      String?
   images            ProductImage[]
   sizes             ProductSize[]
   cartItems         CartItem[]
@@ -194,6 +199,7 @@ model Product {
 
   @@index([categoryId])
   @@index([status, featured])
+  @@index([variantGroup])
 }
 
 /// One row per price change; the newest row is the current price.
