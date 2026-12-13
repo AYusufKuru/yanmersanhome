@@ -1,11 +1,10 @@
 import "server-only";
 
 import { randomBytes } from "node:crypto";
-import { cookies } from "next/headers";
 import { revalidatePath } from "next/cache";
 import type { InvoiceType } from "@/generated/prisma/client";
 import { isUniqueConflict } from "@/lib/admin/labels";
-import { cartCookieName } from "@/lib/cart-cookie";
+import { activeCartToken } from "@/lib/cart";
 import { prisma } from "@/lib/db";
 import { formatPrice } from "@/lib/format";
 import { loadOfferRules } from "@/lib/offer";
@@ -91,7 +90,9 @@ export async function placeOrder(
   details: CheckoutDetails,
   userId: string | null = null,
 ) {
-  const token = (await cookies()).get(cartCookieName)?.value;
+  // Only the visitor's own cart: a member never checks out another
+  // account's cart left in this browser.
+  const token = await activeCartToken(userId);
   if (!token) {
     return { error: "Sepet boş." };
   }
@@ -122,8 +123,8 @@ async function createOrder(
   userId: string | null,
 ) {
   return prisma.$transaction(async (tx) => {
-    const cart = await tx.cart.findUnique({
-      where: { token: cartToken },
+    const cart = await tx.cart.findFirst({
+      where: { token: cartToken, userId },
       select: {
         id: true,
         items: {

@@ -15,6 +15,8 @@ import {
   registerSchema,
 } from "@/lib/account-schema";
 import { rememberAddress } from "@/lib/account";
+import { adoptCart, forgetCart } from "@/lib/cart";
+import { adoptWishlist, forgetWishlist } from "@/lib/wishlist";
 import { type FieldErrors, fieldIssues } from "@/lib/field-errors";
 import {
   clearFailedAttempts,
@@ -99,7 +101,10 @@ export async function registerCustomer(
       },
       select: { id: true },
     });
+    await destroyAccountSession();
     await createAccountSession(user.id);
+    await adoptCart(user.id);
+    await adoptWishlist(user.id);
     after(() => sendWelcomeMail(user.id));
   } catch (error) {
     unstable_rethrow(error);
@@ -110,6 +115,7 @@ export async function registerCustomer(
     return { error: "Hesap şu an açılamadı.", email };
   }
 
+  revalidatePath("/", "layout");
   redirect("/hesap");
 }
 
@@ -153,19 +159,29 @@ export async function loginCustomer(
     }
 
     await clearFailedAttempts(email);
+    // A previous member's session in this browser ends here, and the cart
+    // and wishlist switch to this member's own.
+    await destroyAccountSession();
     await createAccountSession(user.id);
+    await adoptCart(user.id);
+    await adoptWishlist(user.id);
   } catch (error) {
     unstable_rethrow(error);
     console.error("Müşteri girişi tamamlanamadı.");
     return { error: "Giriş şu an tamamlanamadı.", email };
   }
 
+  revalidatePath("/", "layout");
   // Only a fixed internal target, never a URL taken from the form.
   redirect(formData.get("sonra") === "odeme" ? "/odeme" : "/hesap");
 }
 
 export async function logoutCustomer() {
   await destroyAccountSession();
+  // The member's cart and wishlist stay with the account, not the browser.
+  await forgetCart();
+  await forgetWishlist();
+  revalidatePath("/", "layout");
   redirect("/hesap");
 }
 

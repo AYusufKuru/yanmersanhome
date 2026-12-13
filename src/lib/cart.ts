@@ -6,6 +6,7 @@ import { cookies } from "next/headers";
 import { connection } from "next/server";
 import { revalidatePath } from "next/cache";
 import { prisma } from "@/lib/db";
+import { getCustomer } from "@/lib/account";
 import { cartCookieName, cartMaxAgeSeconds } from "@/lib/cart-cookie";
 import { emptyCart, type CartView, type CartViewLine } from "@/lib/cart-view";
 import { loadOfferRules } from "@/lib/offer";
@@ -234,14 +235,44 @@ async function toView(cart: LoadedCart | null): Promise<CartView> {
   };
 }
 
-async function loadCart(token: string | null) {
-  if (!token) {
+const cartSelect = { id: true, token: true, userId: true, ...cartInclude };
+
+/** Signed-in member's id, or null for a guest (admins shop as guests). */
+async function cartOwner() {
+  return (await getCustomer())?.id ?? null;
+}
+
+/**
+ * The cart this visitor may use. The cookie's cart counts only when it
+ * belongs to them: a member's own cart, or an unowned cart for a guest. A
+ * member whose cookie points elsewhere gets their latest cart, so one
+ * browser never shows another account's cart.
+ */
+async function findCart(owner: string | null) {
+  const jar = await cookies();
+  const token = jar.get(cartCookieName)?.value;
+  if (token) {
+    const cart = await prisma.cart.findFirst({
+      where: { token, userId: owner },
+      select: cartSelect,
+    });
+    if (cart) {
+      return cart;
+    }
+  }
+  if (!owner) {
     return null;
   }
-  return prisma.cart.findUnique({
-    where: { token },
-    select: { id: true, userId: true, ...cartInclude },
+  return prisma.cart.findFirst({
+    where: { userId: owner },
+    orderBy: { updatedAt: "desc" },
+    select: cartSelect,
   });
+}
+
+/** Token of the visitor's own cart, for checkout. */
+export async function activeCartToken(owner: string | null) {
+  return (await findCart(owner))?.token ?? null;
 }
 
 export async function getFreeShippingLimit() {
@@ -257,9 +288,7 @@ export async function getFreeShippingLimit() {
 }
 
 async function loadCartView() {
-  const jar = await cookies();
-  const cart = await loadCart(jar.get(cartCookieName)?.value ?? null);
-  return toView(cart);
+  return toView(await findCart(await cartOwner()));
 }
 
 // Deduplicated within one request (layout, metadata and page share it).
@@ -277,19 +306,116 @@ async function writeCartCookie(token: string) {
 }
 
 async function getOrCreateCart() {
-  const jar = await cookies();
-  const existing = await loadCart(jar.get(cartCookieName)?.value ?? null);
+  const owner = await cartOwner();
+  const existing = await findCart(owner);
   if (existing) {
+    const jar = await cookies();
+    if (jar.get(cartCookieName)?.value !== existing.token) {
+      await writeCartCookie(existing.token);
+    }
     return existing;
   }
 
   const token = randomBytes(32).toString("base64url");
   const cart = await prisma.cart.create({
-    data: { token },
-    select: { id: true, userId: true, ...cartInclude },
+    data: { token, userId: owner },
+    select: cartSelect,
   });
   await writeCartCookie(token);
   return cart;
+}
+
+/**
+ * Called right after a member signs in. A guest cart in this browser moves
+ * into the member's cart; a cart of another account is never touched or
+ * shown. The cookie then points at the member's own cart.
+ */
+export async function adoptCart(userId: string) {
+  const jar = await cookies();
+  const token = jar.get(cartCookieName)?.value;
+  const guest = token
+    ? await prisma.cart.findFirst({
+        where: { token, userId: null },
+        select: {
+          id: true,
+          couponId: true,
+          items: {
+            select: { productId: true, sizeLabel: true, quantity: true },
+          },
+        },
+      })
+    : null;
+  const own = await prisma.cart.findFirst({
+    where: { userId },
+    orderBy: { updatedAt: "desc" },
+    select: {
+      id: true,
+      token: true,
+      couponId: true,
+      items: { select: { productId: true, sizeLabel: true, quantity: true } },
+    },
+  });
+
+  if (!own) {
+    if (guest) {
+      await prisma.cart.update({ where: { id: guest.id }, data: { userId } });
+    } else {
+      jar.delete(cartCookieName);
+    }
+    return;
+  }
+
+  if (guest) {
+    await prisma.$transaction(async (tx) => {
+      for (const item of guest.items) {
+        const current = own.items.find(
+          (entry) =>
+            entry.productId === item.productId &&
+            entry.sizeLabel === item.sizeLabel,
+        );
+        const quantity = Math.min(
+          maxQuantity,
+          (current?.quantity ?? 0) + item.quantity,
+        );
+        await tx.cartItem.upsert({
+          where: {
+            cartId_productId_sizeLabel: {
+              cartId: own.id,
+              productId: item.productId,
+              sizeLabel: item.sizeLabel,
+            },
+          },
+          create: {
+            cartId: own.id,
+            productId: item.productId,
+            sizeLabel: item.sizeLabel,
+            quantity,
+          },
+          update: { quantity },
+        });
+      }
+      if (!own.couponId && guest.couponId) {
+        await tx.cart.update({
+          where: { id: own.id },
+          data: { couponId: guest.couponId },
+        });
+      }
+      // Unpaid orders started from the guest cart now follow the member's
+      // cart, so paying them still clears the right lines.
+      await tx.order.updateMany({
+        where: { cartId: guest.id },
+        data: { cartId: own.id },
+      });
+      await tx.cart.delete({ where: { id: guest.id } });
+    });
+  }
+  await writeCartCookie(own.token);
+}
+
+/** Called on sign-out: the next visitor of this browser starts empty. */
+export async function forgetCart() {
+  const jar = await cookies();
+  jar.delete(cartCookieName);
 }
 
 function refreshCart() {
@@ -387,8 +513,7 @@ export async function setProductQuantity(
   quantity: number,
   sizeLabel = "",
 ) {
-  const jar = await cookies();
-  const cart = await loadCart(jar.get(cartCookieName)?.value ?? null);
+  const cart = await findCart(await cartOwner());
   if (!cart) {
     return;
   }
@@ -431,8 +556,7 @@ export async function applyCoupon(code: string) {
     return { error: "Kupon kodu geçersiz." };
   }
 
-  const jar = await cookies();
-  const cart = await loadCart(jar.get(cartCookieName)?.value ?? null);
+  const cart = await findCart(await cartOwner());
   if (!cart || cart.items.length === 0) {
     return { error: "Kupon için sepette ürün olmalı." };
   }
@@ -459,13 +583,12 @@ export async function applyCoupon(code: string) {
 }
 
 export async function clearCoupon() {
-  const jar = await cookies();
-  const token = jar.get(cartCookieName)?.value;
-  if (!token) {
+  const cart = await findCart(await cartOwner());
+  if (!cart) {
     return;
   }
-  await prisma.cart.updateMany({
-    where: { token },
+  await prisma.cart.update({
+    where: { id: cart.id },
     data: { couponId: null },
   });
   refreshCart();

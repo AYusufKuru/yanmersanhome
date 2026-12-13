@@ -5,6 +5,7 @@ import { randomBytes } from "node:crypto";
 import { cookies } from "next/headers";
 import { revalidatePath } from "next/cache";
 import { prisma } from "@/lib/db";
+import { getCustomer } from "@/lib/account";
 import {
   wishlistCookieName,
   wishlistMaxAgeSeconds,
@@ -45,16 +46,40 @@ function toPrice(value: { toString(): string }) {
   return Number(value.toString());
 }
 
-async function loadWishlist(token: string | null) {
-  if (!token) {
+const wishlistSelect = {
+  id: true,
+  token: true,
+  items: { orderBy: { createdAt: "desc" as const }, select: itemSelect },
+};
+
+/** Signed-in member's id, or null for a guest (admins shop as guests). */
+async function wishlistOwner() {
+  return (await getCustomer())?.id ?? null;
+}
+
+/**
+ * The list this visitor may use: the cookie's list only when it belongs to
+ * them (a member's own list, or an unowned list for a guest); otherwise a
+ * member's latest list. Another account's list is never shown.
+ */
+async function findWishlist(owner: string | null) {
+  const token = await currentToken();
+  if (token) {
+    const wishlist = await prisma.wishlist.findFirst({
+      where: { token, userId: owner },
+      select: wishlistSelect,
+    });
+    if (wishlist) {
+      return wishlist;
+    }
+  }
+  if (!owner) {
     return null;
   }
-  return prisma.wishlist.findUnique({
-    where: { token },
-    select: {
-      id: true,
-      items: { orderBy: { createdAt: "desc" }, select: itemSelect },
-    },
+  return prisma.wishlist.findFirst({
+    where: { userId: owner },
+    orderBy: { updatedAt: "desc" },
+    select: wishlistSelect,
   });
 }
 
@@ -75,7 +100,7 @@ async function currentToken() {
 }
 
 // Read-only views share one load per request; mutations read fresh.
-const currentWishlist = cache(async () => loadWishlist(await currentToken()));
+const currentWishlist = cache(async () => findWishlist(await wishlistOwner()));
 
 function refreshWishlist() {
   revalidatePath("/", "layout");
@@ -121,20 +146,71 @@ export async function getWishlistView(): Promise<WishlistLine[]> {
 }
 
 async function getOrCreateWishlist() {
-  const existing = await loadWishlist(await currentToken());
+  const owner = await wishlistOwner();
+  const existing = await findWishlist(owner);
   if (existing) {
+    if ((await currentToken()) !== existing.token) {
+      await writeWishlistCookie(existing.token);
+    }
     return existing;
   }
   const token = randomBytes(32).toString("base64url");
   const wishlist = await prisma.wishlist.create({
-    data: { token },
-    select: {
-      id: true,
-      items: { orderBy: { createdAt: "desc" }, select: itemSelect },
-    },
+    data: { token, userId: owner },
+    select: wishlistSelect,
   });
   await writeWishlistCookie(token);
   return wishlist;
+}
+
+/**
+ * Called right after a member signs in: a guest list in this browser joins
+ * the member's list; another account's list is left alone.
+ */
+export async function adoptWishlist(userId: string) {
+  const token = await currentToken();
+  const guest = token
+    ? await prisma.wishlist.findFirst({
+        where: { token, userId: null },
+        select: { id: true, items: { select: { productId: true } } },
+      })
+    : null;
+  const own = await prisma.wishlist.findFirst({
+    where: { userId },
+    orderBy: { updatedAt: "desc" },
+    select: { id: true, token: true },
+  });
+
+  if (!own) {
+    if (guest) {
+      await prisma.wishlist.update({
+        where: { id: guest.id },
+        data: { userId },
+      });
+    } else {
+      (await cookies()).delete(wishlistCookieName);
+    }
+    return;
+  }
+
+  if (guest) {
+    await prisma.$transaction([
+      prisma.wishlistItem.createMany({
+        data: guest.items.map((item) => ({
+          wishlistId: own.id,
+          productId: item.productId,
+        })),
+        skipDuplicates: true,
+      }),
+      prisma.wishlist.delete({ where: { id: guest.id } }),
+    ]);
+  }
+  await writeWishlistCookie(own.token);
+}
+
+/** Called on sign-out: the next visitor of this browser starts empty. */
+export async function forgetWishlist() {
+  (await cookies()).delete(wishlistCookieName);
 }
 
 export async function toggleWishlist(slug: string) {
@@ -164,7 +240,7 @@ export async function toggleWishlist(slug: string) {
 }
 
 export async function removeWishlistItem(productId: string) {
-  const wishlist = await loadWishlist(await currentToken());
+  const wishlist = await findWishlist(await wishlistOwner());
   if (!wishlist) {
     return;
   }
