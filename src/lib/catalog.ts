@@ -105,12 +105,26 @@ function money(value: { toString(): string } | null) {
   return Number.isFinite(amount) ? amount : null;
 }
 
+/**
+ * Placeholder alt texts ("Ürün görseli") tell search engines and screen
+ * readers nothing; treat them as empty so the product name is used instead.
+ */
+const placeholderAlt =
+  /^(ürün\s*)?(görsel(i)?|resim|fotoğraf|image|photo)(\s*\d+)?$/iu;
+
+function usefulAlt(alt: string) {
+  const clean = alt.trim();
+  return placeholderAlt.test(clean) ? "" : clean;
+}
+
 function toProduct(
   row: ProductRow,
   feedback: ProductFeedback,
   compareAtPrice: number | null,
 ): StoreProduct {
-  const images = row.images.filter((image) => image.url);
+  const images = row.images
+    .filter((image) => image.url)
+    .map((image) => ({ url: image.url, alt: usefulAlt(image.alt) }));
   const first = images[0];
   return {
     id: row.id,
