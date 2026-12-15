@@ -73,6 +73,27 @@ export const categorySeoDefaults: Record<
 };
 
 /**
+ * Search copy for single products, by slug. Used over the admin-entered SEO
+ * text. Only for products whose stored data confirms the wording: these are
+ * porcelain stone with white and grey veins (marble-like, not marble).
+ */
+export const productSeoDefaults: Record<
+  string,
+  { title: string; description: string }
+> = {
+  "buyuk-boy-beyaz-porselen-tas-kesme-tahtasi-35x20": {
+    title: "Büyük Boy Mermer Görünümlü Kesme Tahtası 35x20 cm",
+    description:
+      "Beyaz zemin üzerinde gri damar desenli, mermer görünümlü porselen taş kesme tahtası. 35×20 cm, 1,2 cm kalınlık, gözeneksiz yüzey. El yapımı.",
+  },
+  "sapli-beyaz-porselen-kesme-tahtasi-35x20": {
+    title: "Saplı Mermer Görünümlü Sunum ve Kesme Tahtası 35x20 cm",
+    description:
+      "Saplı, asma delikli, mermer görünümlü porselen taş sunum ve kesme tahtası. Beyaz zemin, gri damar; 35×20 cm. Peynir ve kahvaltı sunumu için.",
+  },
+};
+
+/**
  * Admin-entered search titles sometimes end in the brand ("… | YanmersanHome")
  * while the root layout adds " · Yanmersanhome" again. Drop the typed one so
  * the brand shows once.

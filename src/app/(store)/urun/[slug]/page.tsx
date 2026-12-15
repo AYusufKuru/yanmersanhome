@@ -29,6 +29,7 @@ import {
   buildDescription,
   clipDescription,
   pageMetadata,
+  productSeoDefaults,
   withoutBrand,
 } from "@/lib/seo";
 import {
@@ -63,15 +64,18 @@ export async function generateMetadata({
     };
   }
   const { product } = page;
+  const seoDefault = productSeoDefaults[slug];
   return pageMetadata({
-    title: withoutBrand(product.seoTitle || product.name),
-    description: product.seoDescription
-      ? clipDescription(product.seoDescription)
-      : buildDescription([
-          product.summary,
-          product.description,
-          `${product.name}, KDV dahil fiyatıyla Yanmersanhome'da.`,
-        ]),
+    title: withoutBrand(seoDefault?.title || product.seoTitle || product.name),
+    description: seoDefault
+      ? clipDescription(seoDefault.description)
+      : product.seoDescription
+        ? clipDescription(product.seoDescription)
+        : buildDescription([
+            product.summary,
+            product.description,
+            `${product.name}, KDV dahil fiyatıyla Yanmersanhome'da.`,
+          ]),
     path: `/urun/${slug}`,
     image: product.image
       ? { url: product.image, alt: product.imageAlt || product.name }
