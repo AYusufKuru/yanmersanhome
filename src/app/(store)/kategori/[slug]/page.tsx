@@ -4,7 +4,12 @@ import { notFound } from "next/navigation";
 import { ProductGrid } from "@/components/storefront/product-grid";
 import { JsonLd } from "@/components/storefront/json-ld";
 import { getStoreCategory, type StoreProduct } from "@/lib/catalog";
-import { buildDescription, clipDescription, pageMetadata } from "@/lib/seo";
+import {
+  buildDescription,
+  categorySeoDefaults,
+  clipDescription,
+  pageMetadata,
+} from "@/lib/seo";
 import { absoluteUrl } from "@/lib/site";
 
 type CategoryPageProps = {
@@ -55,18 +60,21 @@ export async function generateMetadata({
   }
   const { category, products } = page;
   const cover = products.find((product) => product.image);
+  const seoDefault = categorySeoDefaults[slug];
   return pageMetadata({
-    title: category.seoTitle || category.name,
+    title: category.seoTitle || seoDefault?.title || category.name,
     description: category.seoDescription
       ? clipDescription(category.seoDescription)
-      : buildDescription([
-          category.description,
-          `Yanmersanhome ${category.name} koleksiyonu: ${products.length} ürün, KDV dahil fiyatlarla.`,
-          products
-            .slice(0, 3)
-            .map((product) => product.name)
-            .join(", "),
-        ]),
+      : seoDefault
+        ? seoDefault.description
+        : buildDescription([
+            category.description,
+            `Yanmersanhome ${category.name} koleksiyonu: ${products.length} ürün, KDV dahil fiyatlarla.`,
+            products
+              .slice(0, 3)
+              .map((product) => product.name)
+              .join(", "),
+          ]),
     path: `/kategori/${slug}`,
     image: cover?.image
       ? { url: cover.image, alt: cover.imageAlt || cover.name }
@@ -88,6 +96,7 @@ export default async function CategoryPage({
   const sort =
     sortOptions.find((option) => option.value === requested)?.value ?? "";
   const products = sortProducts(page.products, sort);
+  const seoDefault = categorySeoDefaults[slug];
 
   return (
     <section className="mx-auto max-w-7xl px-4 py-8 sm:px-6 sm:py-12">
@@ -148,11 +157,11 @@ export default async function CategoryPage({
           </ol>
         </nav>
         <h1 className="font-display mt-4 text-4xl text-espresso sm:text-5xl">
-          {page.category.name}
+          {seoDefault?.heading ?? page.category.name}
         </h1>
-        {page.category.description ? (
+        {seoDefault?.intro || page.category.description ? (
           <p className="mt-4 max-w-lg text-lg leading-8 text-espresso/80">
-            {page.category.description}
+            {seoDefault?.intro ?? page.category.description}
           </p>
         ) : null}
         {products.length > 0 ? (

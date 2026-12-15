@@ -54,6 +54,25 @@ export function pageMetadata({
 }
 
 /**
+ * Search copy for category pages whose database text is empty or misleading.
+ * The "mermer" section holds porcelain-stone and quartz-stone products with a
+ * marble-like look, not natural marble, so the copy must say so.
+ */
+export const categorySeoDefaults: Record<
+  string,
+  { title: string; description: string; heading: string; intro: string }
+> = {
+  mermer: {
+    title: "Mermer Görünümlü Tepsi ve Kesme Tahtası",
+    description:
+      "Mermer görünümlü porselen taş sunum tepsisi, kesme tahtası, lokumluk ve sunumluk setleri. Kişiye özel söz ve nişan tepsileri. KDV dahil fiyatlar.",
+    heading: "Mermer görünümlü porselen taş ürünler",
+    intro:
+      "Porselen taştan sunum tepsisi, kesme tahtası, lokumluk ve sunumluk setleri. Ürünler gerçek mermer değil, porselen taş ve kuvars taştan üretilir; mermer görünümlü modeller bu bölümde toplanır.",
+  },
+};
+
+/**
  * Joins the given texts until the description is long enough to be useful
  * in search results (about 120 characters), then clips it.
  */
