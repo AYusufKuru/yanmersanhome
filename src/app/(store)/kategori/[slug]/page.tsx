@@ -9,6 +9,7 @@ import {
   categorySeoDefaults,
   clipDescription,
   pageMetadata,
+  withoutBrand,
 } from "@/lib/seo";
 import { absoluteUrl } from "@/lib/site";
 
@@ -62,7 +63,9 @@ export async function generateMetadata({
   const cover = products.find((product) => product.image);
   const seoDefault = categorySeoDefaults[slug];
   return pageMetadata({
-    title: category.seoTitle || seoDefault?.title || category.name,
+    title: withoutBrand(
+      category.seoTitle || seoDefault?.title || category.name,
+    ),
     description: category.seoDescription
       ? clipDescription(category.seoDescription)
       : seoDefault

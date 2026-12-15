@@ -25,7 +25,12 @@ import { formatPrice } from "@/lib/format";
 import { getSellerProfile } from "@/lib/legal-identity";
 import { getAdmin } from "@/lib/auth";
 import { categoryLabel, getActiveProduct } from "@/lib/catalog";
-import { buildDescription, clipDescription, pageMetadata } from "@/lib/seo";
+import {
+  buildDescription,
+  clipDescription,
+  pageMetadata,
+  withoutBrand,
+} from "@/lib/seo";
 import {
   getProductConversation,
   memberRating,
@@ -59,7 +64,7 @@ export async function generateMetadata({
   }
   const { product } = page;
   return pageMetadata({
-    title: product.seoTitle || product.name,
+    title: withoutBrand(product.seoTitle || product.name),
     description: product.seoDescription
       ? clipDescription(product.seoDescription)
       : buildDescription([

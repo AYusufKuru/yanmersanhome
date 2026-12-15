@@ -73,6 +73,18 @@ export const categorySeoDefaults: Record<
 };
 
 /**
+ * Admin-entered search titles sometimes end in the brand ("… | YanmersanHome")
+ * while the root layout adds " · Yanmersanhome" again. Drop the typed one so
+ * the brand shows once.
+ */
+export function withoutBrand(title: string) {
+  const clean = title
+    .replace(/\s*[|·\-–—]\s*yanmersan\s*home\s*$/iu, "")
+    .trim();
+  return clean || title.trim();
+}
+
+/**
  * Joins the given texts until the description is long enough to be useful
  * in search results (about 120 characters), then clips it.
  */
