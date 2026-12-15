@@ -106,6 +106,28 @@ export function withoutBrand(title: string) {
 }
 
 /**
+ * Placeholder alt texts ("Ürün görseli") tell search engines and screen
+ * readers nothing; treat them as empty so the product name is used instead.
+ */
+const placeholderAlt =
+  /^(ürün\s*)?(görsel(i)?|resim|fotoğraf|image|photo)(\s*\d+)?$/u;
+
+export function usefulAlt(alt: string) {
+  // Admin text may arrive decomposed ("U" + "¨"), with invisible characters,
+  // in capitals with Turkish "İ", or with a closing full stop.
+  const clean = alt
+    .normalize("NFC")
+    .replace(/[​-‍⁠﻿]/g, "")
+    .replace(/\s+/g, " ")
+    .trim();
+  const bare = clean.replace(/[.,:;!]+$/, "");
+  const placeholder =
+    placeholderAlt.test(bare.toLocaleLowerCase("tr")) ||
+    placeholderAlt.test(bare.toLowerCase());
+  return placeholder ? "" : clean;
+}
+
+/**
  * Joins the given texts until the description is long enough to be useful
  * in search results (about 120 characters), then clips it.
  */

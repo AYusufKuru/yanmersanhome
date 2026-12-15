@@ -8,6 +8,7 @@ import {
 } from "@/lib/feedback";
 import { fuzzyMatches } from "@/lib/fuzzy";
 import { referencePrice } from "@/lib/price-history";
+import { usefulAlt } from "@/lib/seo";
 
 export type StoreCategory = {
   slug: string;
@@ -103,18 +104,6 @@ function money(value: { toString(): string } | null) {
   }
   const amount = Number(value.toString());
   return Number.isFinite(amount) ? amount : null;
-}
-
-/**
- * Placeholder alt texts ("Ürün görseli") tell search engines and screen
- * readers nothing; treat them as empty so the product name is used instead.
- */
-const placeholderAlt =
-  /^(ürün\s*)?(görsel(i)?|resim|fotoğraf|image|photo)(\s*\d+)?$/iu;
-
-function usefulAlt(alt: string) {
-  const clean = alt.trim();
-  return placeholderAlt.test(clean) ? "" : clean;
 }
 
 function toProduct(
