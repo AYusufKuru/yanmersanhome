@@ -24,6 +24,12 @@ import {
 import { shrinkImage } from "@/components/admin/shrink-image";
 import { productStatusLabel } from "@/lib/admin/labels";
 import { imageLimit } from "@/lib/admin/product-images";
+import {
+  firstTooLong,
+  maxExternalCount,
+  maxStock,
+  productLimits,
+} from "@/lib/admin/product-limits";
 
 const inputClass =
   "h-10 w-full rounded-lg border border-line bg-card px-3 text-base text-espresso outline-none transition placeholder:text-muted/70 focus:border-coffee focus:ring-2 focus:ring-coffee/15 sm:text-sm";
@@ -205,6 +211,8 @@ export function ProductForm({
   const [name, setName] = useState(values.name);
   const [slug, setSlug] = useState(values.slug);
   const [summary, setSummary] = useState(values.summary);
+  const [description, setDescription] = useState(values.description);
+  const [details, setDetails] = useState(values.details);
   const [seoTitle, setSeoTitle] = useState(values.seoTitle);
   const [seoDescription, setSeoDescription] = useState(values.seoDescription);
   const [status, setStatus] = useState(values.status);
@@ -320,16 +328,35 @@ export function ProductForm({
       className="grid items-start gap-5 xl:grid-cols-[minmax(0,1fr)_20rem]"
       onSubmit={(event) => {
         event.preventDefault();
+        // Stop over-long text here, in Turkish, before the confirm dialog;
+        // the server checks the same limits.
+        const tooLong = firstTooLong({
+          name,
+          slug,
+          summary,
+          description,
+          details,
+          seoTitle,
+          seoDescription,
+        });
+        if (tooLong) {
+          notify(tooLong, "err");
+          return;
+        }
         setConfirm("save");
       }}
     >
       <div className="flex min-w-0 flex-col gap-5">
         <Section title="Temel bilgiler">
           <div className="grid gap-4">
-            <Label text="Ürün adı">
+            <Label
+              text="Ürün adı"
+              counter={{ value: name.length, max: productLimits.name.max }}
+            >
               <Input
                 name="name"
                 required
+                maxLength={productLimits.name.max}
                 value={name}
                 onChange={(event) => setName(event.target.value)}
                 placeholder="Örn. Carrara mermer sehpa"
@@ -342,6 +369,7 @@ export function ProductForm({
               <Input
                 name="slug"
                 prefix="/urun/"
+                maxLength={productLimits.slug.max}
                 value={slug}
                 onChange={(event) => setSlug(event.target.value)}
                 placeholder="carrara-mermer-sehpa"
@@ -350,7 +378,10 @@ export function ProductForm({
             <Label
               text="Kısa açıklama"
               hint="Ürün adının altında ve listelerde görünür."
-              counter={{ value: summary.length, max: 300 }}
+              counter={{
+                value: summary.length,
+                max: productLimits.summary.max,
+              }}
             >
               <Area
                 name="summary"
@@ -359,20 +390,32 @@ export function ProductForm({
                 className="min-h-20"
               />
             </Label>
-            <Label text="Açıklama">
+            <Label
+              text="Açıklama"
+              counter={{
+                value: description.length,
+                max: productLimits.description.max,
+              }}
+            >
               <Area
                 name="description"
-                defaultValue={values.description}
+                value={description}
+                onChange={(event) => setDescription(event.target.value)}
                 className="min-h-36"
               />
             </Label>
             <Label
               text="Ürün bilgileri"
               hint="Her satıra bir bilgi yazın. İki nokta üst üste etiketi değerden ayırır."
+              counter={{
+                value: details.length,
+                max: productLimits.details.max,
+              }}
             >
               <Area
                 name="details"
-                defaultValue={values.details}
+                value={details}
+                onChange={(event) => setDetails(event.target.value)}
                 placeholder={"Malzeme: Porselen\nÖlçü: 30 × 20 cm"}
               />
             </Label>
@@ -463,7 +506,7 @@ export function ProductForm({
             >
               <Input
                 name="seoTitle"
-                maxLength={160}
+                maxLength={productLimits.seoTitle.max}
                 value={seoTitle}
                 onChange={(event) => setSeoTitle(event.target.value)}
               />
@@ -474,7 +517,7 @@ export function ProductForm({
             >
               <Area
                 name="seoDescription"
-                maxLength={300}
+                maxLength={productLimits.seoDescription.max}
                 value={seoDescription}
                 onChange={(event) => setSeoDescription(event.target.value)}
                 className="min-h-20"
@@ -580,17 +623,20 @@ export function ProductForm({
               <legend className="mb-1.5 font-medium">
                 Başka platformdaki ilgi (isteğe bağlı)
               </legend>
-              <div className="grid gap-3 sm:grid-cols-3">
-                <Input
-                  name="externalSource"
-                  aria-label="Platform adı"
-                  defaultValue={values.externalSource}
-                  placeholder="Platform, ör. Trendyol"
-                />
+              {/* The sidebar is narrow: the name gets its own row so the two
+                  counts keep room for their digits beside the unit. */}
+              <Input
+                name="externalSource"
+                aria-label="Platform adı"
+                defaultValue={values.externalSource}
+                placeholder="Platform, ör. Trendyol"
+              />
+              <div className="mt-1.5 grid grid-cols-2 gap-3">
                 <Input
                   name="externalWishlists"
                   type="number"
                   min={0}
+                  max={maxExternalCount}
                   suffix="favori"
                   aria-label="Favorisindeki kişi sayısı"
                   defaultValue={values.externalWishlists}
@@ -599,6 +645,7 @@ export function ProductForm({
                   name="externalCarts"
                   type="number"
                   min={0}
+                  max={maxExternalCount}
                   suffix="sepet"
                   aria-label="Sepetindeki kişi sayısı"
                   defaultValue={values.externalCarts}
@@ -619,6 +666,7 @@ export function ProductForm({
                   name="stock"
                   type="number"
                   min={0}
+                  max={maxStock}
                   required
                   suffix="adet"
                   defaultValue={values.stock}

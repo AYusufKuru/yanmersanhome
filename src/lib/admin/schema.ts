@@ -1,4 +1,10 @@
 import { z } from "zod";
+import {
+  maxExternalCount,
+  maxStock,
+  productLimits,
+  tooLongMessage,
+} from "@/lib/admin/product-limits";
 
 const slugPattern = /^[a-z0-9]+(?:-[a-z0-9]+)*$/;
 
@@ -52,16 +58,20 @@ const optionalMoney = z
     error: "İndirimsiz fiyat geçersiz.",
   });
 
-/** Optional whole count copied from another platform; empty means none. */
-const optionalCount = z.preprocess(
-  (value) => (value === null || value === "" ? null : value),
-  z.coerce
-    .number({ error: "Sayı geçersiz." })
-    .int({ error: "Sayı tam sayı olmalı." })
-    .min(0, { error: "Sayı negatif olamaz." })
-    .max(10_000_000, { error: "Sayı çok büyük." })
-    .nullable(),
-);
+/** Optional whole count copied from another platform; empty means none.
+ * Messages name the field, since the form shows only the first issue. */
+const optionalCount = (label: string) =>
+  z.preprocess(
+    (value) => (value === null || value === "" ? null : value),
+    z.coerce
+      .number({ error: `${label} geçersiz.` })
+      .int({ error: `${label} tam sayı olmalı.` })
+      .min(0, { error: `${label} negatif olamaz.` })
+      .max(maxExternalCount, {
+        error: `${label} en fazla ${maxExternalCount.toLocaleString("tr-TR")} olabilir.`,
+      })
+      .nullable(),
+  );
 
 /** Optional: empty or 0 means the product is sold without a size choice. */
 const centimeters = z.preprocess(
@@ -91,17 +101,28 @@ export const productSchema = z
       .string()
       .trim()
       .min(2, { error: "Ad en az 2 karakter olmalı." })
-      .max(160),
+      .max(productLimits.name.max, { error: tooLongMessage("name") }),
     slug: z
       .string()
       .trim()
-      .max(80)
+      .max(productLimits.slug.max, { error: tooLongMessage("slug") })
       .refine((value) => value === "" || slugPattern.test(value), {
         error: "Kısa adres yalnızca küçük harf, rakam ve tire içerebilir.",
       }),
-    summary: z.string().trim().max(300),
-    description: z.string().trim().max(8000),
-    details: z.string().trim().max(4000),
+    summary: z
+      .string()
+      .trim()
+      .max(productLimits.summary.max, { error: tooLongMessage("summary") }),
+    description: z
+      .string()
+      .trim()
+      .max(productLimits.description.max, {
+        error: tooLongMessage("description"),
+      }),
+    details: z
+      .string()
+      .trim()
+      .max(productLimits.details.max, { error: tooLongMessage("details") }),
     price: money,
     compareAtPrice: optionalMoney,
     defaultWidth: centimeters,
@@ -112,27 +133,37 @@ export const productSchema = z
       .string()
       .trim()
       .min(2, { error: "Stok kodu gerekli." })
-      .max(64)
+      .max(64, { error: "Stok kodu en fazla 64 karakter olabilir." })
       .regex(/^[A-Za-z0-9-]+$/, {
         error: "Stok kodu harf, rakam ve tire içerebilir.",
       }),
     stock: z.coerce
-      .number()
-      .int()
+      .number({ error: "Stok geçersiz." })
+      .int({ error: "Stok tam sayı olmalı." })
       .min(0, { error: "Stok negatif olamaz." })
-      .max(1_000_000),
+      .max(maxStock, {
+        error: `Stok en fazla ${maxStock.toLocaleString("tr-TR")} olabilir.`,
+      }),
     status: z.enum(["DRAFT", "ACTIVE", "ARCHIVED"]),
     featured: z.boolean(),
     categoryId: z.string().trim().min(1, { error: "Kategori seçin." }),
-    seoTitle: z.string().trim().max(160),
-    seoDescription: z.string().trim().max(300),
+    seoTitle: z
+      .string()
+      .trim()
+      .max(productLimits.seoTitle.max, { error: tooLongMessage("seoTitle") }),
+    seoDescription: z
+      .string()
+      .trim()
+      .max(productLimits.seoDescription.max, {
+        error: tooLongMessage("seoDescription"),
+      }),
     externalSource: z
       .string()
       .trim()
       .max(40, { error: "Platform adı en fazla 40 karakter olmalı." })
       .transform((value) => (value === "" ? null : value)),
-    externalCarts: optionalCount,
-    externalWishlists: optionalCount,
+    externalCarts: optionalCount("Sepet sayısı"),
+    externalWishlists: optionalCount("Favori sayısı"),
   })
   .refine(
     (value) =>

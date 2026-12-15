@@ -230,3 +230,32 @@ export function CloseIcon({ className }: IconProps) {
     </svg>
   );
 }
+
+export function ChevronRightIcon({ className }: IconProps) {
+  return (
+    <svg viewBox="0 0 24 24" aria-hidden="true" className={className}>
+      <path
+        d="m9 5.5 6.5 6.5L9 18.5"
+        fill="none"
+        stroke="currentColor"
+        strokeWidth="2"
+        strokeLinecap="round"
+        strokeLinejoin="round"
+      />
+    </svg>
+  );
+}
+
+export function PhoneIcon({ className }: IconProps) {
+  return (
+    <svg viewBox="0 0 24 24" aria-hidden="true" className={className}>
+      <path
+        d="M6.6 4.2h2.6l1.4 3.6-1.9 1.3a10.4 10.4 0 0 0 5.2 5.2l1.3-1.9 3.6 1.4v2.6a1.9 1.9 0 0 1-2 1.9A14.6 14.6 0 0 1 4.7 6.2a1.9 1.9 0 0 1 1.9-2z"
+        fill="none"
+        stroke="currentColor"
+        strokeWidth="1.8"
+        strokeLinejoin="round"
+      />
+    </svg>
+  );
+}

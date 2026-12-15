@@ -43,3 +43,6 @@ next-env.d.ts
 
 # prisma client (generated)
 /src/generated
+
+# raw customizer assets (processed copies go to public/)
+/kisisellestirme-dosyalar

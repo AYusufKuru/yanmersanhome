@@ -1,8 +1,8 @@
 import Link from "next/link";
+import { PriceTag } from "@/components/storefront/price-tag";
 import { ProductPhotos } from "@/components/storefront/product-photos";
 import { RatingSummary } from "@/components/storefront/rating-summary";
 import { categoryLabel, type StoreProduct } from "@/lib/catalog";
-import { formatPrice } from "@/lib/format";
 
 export function ProductCard({
   product,
@@ -13,11 +13,6 @@ export function ProductCard({
   showCategory?: boolean;
   compact?: boolean;
 }) {
-  const compare =
-    product.compareAtPrice !== null && product.compareAtPrice > product.price
-      ? product.compareAtPrice
-      : null;
-
   return (
     <article className={compact ? "min-w-0" : undefined}>
       <Link
@@ -65,28 +60,22 @@ export function ProductCard({
             />
           </div>
         ) : null}
-        <p
-          className={`mt-1.5 flex flex-wrap items-baseline gap-x-2 ${
-            compact ? "text-sm sm:text-base" : "text-base"
-          }`}
-        >
+        <div className={compact ? "mt-2" : "mt-2.5"}>
           {product.stock > 0 ? (
-            <span className="text-espresso">{formatPrice(product.price)}</span>
+            <PriceTag
+              price={product.price}
+              compareAtPrice={product.compareAtPrice}
+              size={compact ? "sm" : "md"}
+            />
           ) : (
-            <>
+            <p className="flex flex-wrap items-baseline gap-x-2 text-base">
               <span className="text-espresso/60">Stokta yok</span>
               <span className="text-sm text-coffee underline underline-offset-2">
                 Gelince haber ver
               </span>
-            </>
+            </p>
           )}
-          {compare && product.stock > 0 ? (
-            <span className="text-muted line-through">
-              <span className="sr-only">Son 30 günün en düşük fiyatı: </span>
-              {formatPrice(compare)}
-            </span>
-          ) : null}
-        </p>
+        </div>
       </Link>
     </article>
   );

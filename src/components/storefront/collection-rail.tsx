@@ -4,6 +4,7 @@ import Image from "next/image";
 import Link from "next/link";
 import { useActionState, useEffect, useRef, useState } from "react";
 import { addToCart } from "@/app/(store)/sepet/actions";
+import { PriceTag } from "@/components/storefront/price-tag";
 import { ProductPhotos } from "@/components/storefront/product-photos";
 import { RatingSummary } from "@/components/storefront/rating-summary";
 import { WishlistButton } from "@/components/storefront/wishlist-button";
@@ -13,8 +14,7 @@ export type RailProduct = {
   slug: string;
   name: string;
   price: number;
-  priceLabel: string;
-  compareLabel: string | null;
+  compareAtPrice: number | null;
   stock: number;
   imageAlt: string;
   images: { url: string; alt: string }[];
@@ -91,7 +91,8 @@ function RailActions({
           currency: "TRY",
         });
       }}
-      className="mt-3"
+      // Pinned to the card's foot so buttons line up across the shelf.
+      className="mt-auto pt-3"
     >
       <input type="hidden" name="slug" value={slug} />
       <input type="hidden" name="quantity" value="1" />
@@ -116,7 +117,6 @@ function RailActions({
 }
 
 function RailCard({ product }: { product: RailProduct }) {
-  const compare = product.compareLabel;
   const photos =
     product.images.length > 0
       ? product.images
@@ -125,7 +125,7 @@ function RailCard({ product }: { product: RailProduct }) {
   return (
     <article
       data-rail-card
-      className="w-[calc((100%-1rem)/3)] shrink-0 snap-start sm:w-[calc((100%-1.5rem)/2)] lg:w-[calc((100%-3rem)/3)]"
+      className="flex w-[calc((100%-1rem)/3)] shrink-0 snap-start flex-col sm:w-[calc((100%-1.5rem)/2)] lg:w-[calc((100%-3rem)/3)]"
     >
       <div className="relative" data-rail-photo>
         <Link href={`/urun/${product.slug}`} className="block">
@@ -161,18 +161,17 @@ function RailCard({ product }: { product: RailProduct }) {
           />
         </div>
       ) : null}
-      <p className="mt-2 flex flex-wrap items-baseline gap-x-2">
+      <div className="mt-2">
         {product.stock > 0 ? (
-          <span className="font-display text-base text-espresso sm:text-2xl">
-            {product.priceLabel}
-          </span>
+          <PriceTag
+            price={product.price}
+            compareAtPrice={product.compareAtPrice}
+            size="sm"
+          />
         ) : (
           <span className="text-sm text-espresso/40">Stokta yok</span>
         )}
-        {compare && product.stock > 0 ? (
-          <span className="text-sm text-muted line-through">{compare}</span>
-        ) : null}
-      </p>
+      </div>
       {product.stock > 0 ? (
         <RailActions
           slug={product.slug}

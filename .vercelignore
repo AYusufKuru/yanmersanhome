@@ -8,3 +8,4 @@ claude-setup
 node_modules
 src/generated
 *.tsbuildinfo
+kisisellestirme-dosyalar

@@ -9,7 +9,6 @@ import { JsonLd } from "@/components/storefront/json-ld";
 import { getSellerProfile } from "@/lib/legal-identity";
 import { absoluteUrl } from "@/lib/site";
 import { categoryLabel, heroSlides, homeCategoryRows } from "@/lib/catalog";
-import { formatPrice } from "@/lib/format";
 import { pageMetadata } from "@/lib/seo";
 import { savedProductIds } from "@/lib/wishlist";
 
@@ -76,12 +75,7 @@ export default async function Home() {
                     slug: product.slug,
                     name: product.name,
                     price: product.price,
-                    priceLabel: formatPrice(product.price),
-                    compareLabel:
-                      product.compareAtPrice !== null &&
-                      product.compareAtPrice > product.price
-                        ? formatPrice(product.compareAtPrice)
-                        : null,
+                    compareAtPrice: product.compareAtPrice,
                     stock: product.stock,
                     imageAlt: product.imageAlt,
                     images: product.images,

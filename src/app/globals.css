@@ -81,6 +81,11 @@ body {
   z-index: 40;
 }
 
+/* Customizer: the header scrolls away so the 3D view can stick to the top. */
+.store-surface.customizer-page > header {
+  position: relative;
+}
+
 .store-surface.product-page {
   --pdp-ink: #3f2e27;
   --pdp-muted: #8a7b70;

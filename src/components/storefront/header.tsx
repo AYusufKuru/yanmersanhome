@@ -13,6 +13,7 @@ import {
   MenuIcon,
   SearchIcon,
 } from "./icons";
+import { Logo } from "./logo";
 import { MobileMenu } from "./mobile-menu";
 
 type HeaderCategory = {
@@ -102,11 +103,11 @@ export function Header({
         >
           <Link
             href="/"
-            className={`font-display shrink-0 px-2.5 text-lg tracking-tight transition-colors duration-500 sm:px-3 sm:text-[1.35rem] motion-reduce:transition-none ${
-              searchOpen ? "hidden sm:inline" : ""
+            className={`flex shrink-0 items-center px-2 text-[0.8rem] transition-colors duration-500 sm:px-3 sm:text-[1.1rem] motion-reduce:transition-none ${
+              searchOpen ? "hidden sm:flex" : ""
             } ${solid ? "text-espresso" : "text-white"}`}
           >
-            Yanmersanhome
+            <Logo />
           </Link>
 
           <nav
@@ -240,6 +241,9 @@ export function Header({
         categories={categories}
         open={menuOpen}
         onClose={() => setMenuOpen(false)}
+        cartCount={cart.count}
+        wishlistCount={wishlistCount}
+        accountName={accountName}
       />
     </header>
   );
